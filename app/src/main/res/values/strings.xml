@@ -158,9 +158,17 @@
     <string name="payment_stop_body">After payment, tap here and turn MuseDive back on in Accessibility.</string>
     <string name="qr_choose">Which computer will you use for Muse Pair?</string>
     <string name="qr_other">USB, Bluetooth or pairing file</string>
-    <string name="qr_download">On your %1$s, open this address and run Muse Pair with Bluetooth on.</string>
-    <string name="qr_link">Enter your SDK token in Muse Pair on your computer. In Muse, open Settings → Devices and add the device shown by Muse Pair.</string>
+    <string name="qr_step_download">Open Muse Pair</string>
+    <string name="qr_step_link">Choose “MuseDive” &amp; pair</string>
+    <string name="qr_step_scan">Scan from this phone</string>
+    <string name="qr_download">On %1$s, download Muse Pair (%2$s) from the link below. Turn Bluetooth on, open Muse Pair, and choose “MuseDive”.</string>
+    <string name="qr_copy_link">Copy download link</string>
+    <string name="qr_copied">Link copied ✓</string>
+    <string name="qr_link">On the “MuseDive” screen in Muse Pair, enter your SDK token (mgst_…) — Muse Pair includes a link to get one, or use the link below. Then open Muse → Settings → Devices and add the device shown by Muse Pair. Once pairing finishes, a QR code appears on your computer.</string>
+    <string name="qr_scan_body">Point your camera at the QR code shown by Muse Pair on your computer.</string>
     <string name="qr_private">Scan only the code on your own computer. It contains account credentials. Do not share it or take a screenshot.</string>
     <string name="qr_scan">Scan QR code</string>
+    <string name="qr_downloading">Preparing QR scanner…</string>
     <string name="qr_error">Scanner unavailable. Check Google Play services and your connection, or go back and choose USB, Bluetooth or a file.</string>
+    <string name="qr_error_detail">Scanner unavailable (%1$s). Check Google Play services and your connection, or go back and choose USB, Bluetooth or a file.</string>
 </resources>

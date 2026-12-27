@@ -63,8 +63,8 @@ Android 13 以降では、Google Play 以外から入れたアプリはそのま
 
 ### Muse Pair の QR コードで接続（0.1.2 以降）
 
-1. MuseDive で Mac または Windows を選び、パソコンの Bluetooth をオンにして Muse Pair（[Mac](https://museearth.ai/download/muse-pair)・[Windows](https://museearth.ai/download/muse-pair-windows)）を開きます。
-2. Muse Pair に [SDK トークン](https://gadgets.muse.ai/settings/sdk-tokens)を入力し、Muse の「設定 → デバイス」で表示された端末を追加します。
+1. MuseDive で **Mac** または **Windows** を選びます。パソコンで Muse Pair（[Mac](https://museearth.ai/download/muse-pair): `Muse-Pair-macOS.dmg` / [Windows](https://museearth.ai/download/muse-pair-windows): `Muse-Pair-Windows.zip`）をダウンロードし、Bluetooth をオンにして Muse Pair を開き、最初に **MuseDive** を選びます。
+2. Muse Pair に [SDK トークン](https://gadgets.muse.ai/settings/sdk-tokens)（`mgst_…`）を入力します（取得リンクは Muse Pair 内にもあります）。Muse アプリの「設定 → デバイス」で表示された端末を追加すると、スマホ用 QR コードが表示されます。
 3. MuseDive で QR コードを読み取ります。Google Play 開発者サービスが必要です。認証情報が含まれるため撮影・共有しないでください。Android 実機での接続は未検証です。
 
 次の方法を使う場合は「USB・Bluetooth・ファイルで接続」を選んでください。
