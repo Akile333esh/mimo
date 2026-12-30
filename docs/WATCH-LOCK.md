@@ -27,7 +27,7 @@ For a remote test, keep the phone online and disconnect Bluetooth between the de
 
 ## Authorization
 
-Google Play services authenticates Data Layer traffic against the APK's application ID and signing identity. Initial approval takes place nearby. The phone then checks that the sender is the explicitly approved node and is reachable on the Data Layer network. Approval is revocable on the phone. Lock requests use a 12-second, single-use challenge bound to the approved node. A restart or revocation invalidates outstanding challenges. The watch issues a lock request only from its lock button.
+Google Play services authenticates Data Layer traffic against the APK's application ID and signing identity. Initial approval takes place nearby. The phone checks the authenticated sender against the explicitly approved node on every request. Approval is revocable on the phone. Lock requests use a 12-second, single-use challenge bound to the approved node. A restart or revocation invalidates outstanding challenges. The watch issues a lock request only from its lock button. The network relay takes one request for status and two for a lock.
 
 The phone calls Android's `DevicePolicyManager.lockNow()` under the force-lock grant. It requires a configured screen credential and verifies the postcondition with `KeyguardManager.isDeviceLocked`. A missing response is reported as unconfirmed or a connection error. **Check status** requests a fresh reading.
 

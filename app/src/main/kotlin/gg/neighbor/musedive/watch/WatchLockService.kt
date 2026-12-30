@@ -4,8 +4,6 @@ import android.app.KeyguardManager
 import android.os.SystemClock
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
-import com.google.android.gms.wearable.CapabilityClient
-import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import gg.neighbor.musedive.watch.WatchAuthorization.Companion.challenge
 import gg.neighbor.musedive.watch.WatchAuthorization.Companion.monitor
@@ -25,13 +23,10 @@ class WatchLockService : WearableListenerService() {
         val authorization = WatchAuthorization(this)
         if (authorization.nodeId != nodeId) return Tasks.forResult(Reply.UNAPPROVED.bytes())
 
-        return Wearable.getCapabilityClient(this)
-            .getCapability(WatchLockProtocol.WATCH, CapabilityClient.FILTER_REACHABLE)
-            .continueWith(Dispatchers.IO.asExecutor()) { task ->
-                val reachable = task.isSuccessful && task.result.nodes.any { it.id == nodeId }
-                if (!reachable) Reply.UNCONFIRMED.bytes()
-                else handleAuthorized(authorization, nodeId, path, request)
-            }
+        // Delivery already identifies the authenticated node. Avoid a second discovery on the phone.
+        return Tasks.forResult(Unit).continueWith(Dispatchers.IO.asExecutor()) {
+            handleAuthorized(authorization, nodeId, path, request)
+        }
     }
 
     private fun handleAuthorized(
