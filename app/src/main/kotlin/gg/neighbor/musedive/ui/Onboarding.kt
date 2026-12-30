@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import gg.neighbor.musedive.R
 import gg.neighbor.musedive.link.MuseLinkService
 import gg.neighbor.musedive.museDive
+import gg.neighbor.musedive.providers.ProviderActivity
 import gg.neighbor.musedive.talk.TalkTileService
 import gg.neighbor.musedive.ui.theme.ActionRow
 import gg.neighbor.musedive.ui.theme.Key
@@ -78,7 +79,7 @@ fun Onboarding(resumes: Int, onPair: () -> Unit, onDone: () -> Unit) {
     BackHandler(index > 0) { move(if (state.agreed) index - 1 else 0) }
     SetupPage(Step.entries[index], state, watchControls = {
         gg.neighbor.musedive.watch.WatchSetupActivity.open(context)
-    }) { action ->
+    }, aiProviders = { ProviderActivity.open(context) }) { action ->
         when (action) {
             SetupAction.BACK -> move(if (state.agreed) index - 1 else 0)
             SetupAction.NEXT -> move(index + 1)
@@ -122,6 +123,7 @@ internal fun SetupPage(
     requested: Step,
     state: SetupState,
     watchControls: (() -> Unit)? = null,
+    aiProviders: (() -> Unit)? = null,
     act: (SetupAction) -> Unit,
 ) {
     // A restored activity may point past the disclosure even after consent was withdrawn.
@@ -165,6 +167,7 @@ internal fun SetupPage(
                 LanguagePicker(code = "")
                 watchControls?.let { ActionRow(stringResource(R.string.watch_setup_title), it) }
             }
+            aiProviders?.let { ActionRow(stringResource(R.string.ai_providers), it) }
             if (step == Step.ACCESSIBILITY && granted == false && Build.VERSION.SDK_INT >= 33) {
                 Module(Modifier.padding(top = Space.l)) {
                     Text(stringResource(R.string.setup_restricted_title), style = MuseType.headline)

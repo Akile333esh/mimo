@@ -30,6 +30,7 @@ import gg.neighbor.musedive.cue.Notifications
 import gg.neighbor.musedive.cue.WorkNotifier
 import gg.neighbor.musedive.museDive
 import gg.neighbor.musedive.security.isAutomationLocked
+import gg.neighbor.musedive.security.ownerDevicePolicy
 import gg.neighbor.musedive.talk.TalkController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +88,9 @@ class MuseLinkService : Service() {
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         // However the owner pauses (the Home switch, the notification, withdrawing consent), what runs stops at once.
         scope.launch {
-            combine(app.prefs.policy, app.prefs.agreed) { policy, agreed -> policy.paused || !agreed }
+            combine(app.prefs.policy, app.prefs.agreed, app.status.alternateDeviceTurn) { policy, agreed, alternate ->
+                policy.paused || !agreed || alternate
+            }
                 .distinctUntilChanged()
                 .collect { paused -> if (paused) {
                     setScreenshotSharing(false)
@@ -218,14 +221,9 @@ class MuseLinkService : Service() {
 
     /** The assistant cannot operate Mimo's settings, Android permission prompts, or the system UI. */
     private fun ownerPolicy(): OwnerPolicy {
-        val policy = app.prefs.policy.value
+        val policy = ownerDevicePolicy()
         return policy.copy(
-            paused = policy.paused || !app.prefs.agreed.value || connection?.session?.isRegistered != true,
-            blockedPackages = policy.blockedPackages + setOf(packageName, "jp.ne.paypay.android.app", "com.android.settings",
-                "com.android.permissioncontroller", "com.google.android.permissioncontroller",
-                "com.android.packageinstaller", "com.google.android.packageinstaller",
-                "com.samsung.android.packageinstaller"),
-            protectedActivePackages = setOf("com.android.systemui"),
+            paused = policy.paused || app.status.alternateDeviceTurn.value || connection?.session?.isRegistered != true,
             screenshotSharing = connection?.session?.let(::mayShareScreenshot) == true,
         )
     }
@@ -235,7 +233,7 @@ class MuseLinkService : Service() {
         val previouslyAllowed = screenshotSession != null
         screenshotSession = connection?.session?.takeIf {
             enabled && Build.VERSION.SDK_INT >= 34 && it.isRegistered &&
-                app.status.link.value == AppStatus.Link.Ready && !app.prefs.policy.value.paused && app.prefs.agreed.value
+                app.status.link.value == AppStatus.Link.Ready && !ownerDevicePolicy().paused && !app.status.alternateDeviceTurn.value
         }
         app.status.screenshotSharing.value = screenshotSession != null
         if (previouslyAllowed && screenshotSession == null) dispatcher.stopAll()
@@ -243,7 +241,7 @@ class MuseLinkService : Service() {
 
     private fun mayShareScreenshot(session: GadgetSession): Boolean {
         return screenshotSession === session && connection?.session === session && session.isRegistered &&
-            !app.prefs.policy.value.paused && app.prefs.agreed.value &&
+            !ownerDevicePolicy().paused && !app.status.alternateDeviceTurn.value &&
             !isAutomationLocked()
     }
 

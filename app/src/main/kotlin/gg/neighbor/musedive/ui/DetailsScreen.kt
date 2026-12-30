@@ -37,6 +37,7 @@ import gg.neighbor.musedive.a11y.AppLauncher
 import gg.neighbor.musedive.cue.Notifications
 import gg.neighbor.musedive.link.MuseLinkService
 import gg.neighbor.musedive.museDive
+import gg.neighbor.musedive.providers.ProviderActivity
 import gg.neighbor.musedive.ui.theme.ActionRow
 import gg.neighbor.musedive.ui.theme.Key
 import gg.neighbor.musedive.ui.theme.Module
@@ -83,6 +84,7 @@ fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onS
             item {
                 PageTop(stringResource(R.string.details_title), onBack)
                 LanguagePicker()
+                ActionRow(stringResource(R.string.ai_providers), { ProviderActivity.open(context) })
                 ActionRow(stringResource(R.string.watch_setup_title), {
                     WatchSetupActivity.open(context)
                 })

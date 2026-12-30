@@ -26,7 +26,8 @@ class ApprovalActivity : ComponentActivity() {
         }
         pending = request
         val review = request.review
-        val message = getString(R.string.security_approval_details, review.action, review.targetPackage, visible(review.details))
+        val message = getString(R.string.security_approval_details, review.provider, review.action,
+            review.targetPackage, visible(review.details))
         dialog = AlertDialog.Builder(this)
             .setTitle(R.string.security_review_title)
             .setMessage(message)

@@ -43,6 +43,7 @@
     <application
         android:name=".MuseDiveApp"
         android:localeConfig="@xml/locales_config"
+        android:networkSecurityConfig="@xml/provider_network"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
@@ -58,6 +59,7 @@
             android:foregroundServiceType="shortService" />
 
         <activity android:name=".watch.WatchSetupActivity" android:exported="false" />
+        <activity android:name=".providers.ProviderActivity" android:exported="false" />
         <activity android:name=".security.ApprovalActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="" />
 

@@ -1,8 +1,9 @@
 <resources>
+    <string name="ai_providers">AI providers</string>
     <string name="security_approval_channel">Action approvals</string>
-    <string name="security_review_title">Review Muse action</string>
+    <string name="security_review_title">Review AI action</string>
     <string name="security_review_notice">Open Mimo to approve or deny the request.</string>
-    <string name="security_approval_details">Muse requests %1$s in %2$s.\n\n%3$s</string>
+    <string name="security_approval_details">%1$s requests %2$s in %3$s.\n\n%4$s</string>
     <string name="security_approve">Approve once</string>
     <string name="security_deny">Deny</string>
     <string name="security_screenshot_sharing">Share screenshots with Muse</string>

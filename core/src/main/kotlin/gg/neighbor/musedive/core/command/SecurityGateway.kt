@@ -11,7 +11,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** An exact, one-time review. The caller cannot supply an approval or change its parameters. */
-data class ActionReview(val action: String, val targetPackage: String, val details: String)
+data class ActionReview(
+    val action: String,
+    val targetPackage: String,
+    val details: String,
+    val provider: String = "Muse",
+)
 
 fun interface ActionApproval {
     suspend fun request(review: ActionReview): Boolean

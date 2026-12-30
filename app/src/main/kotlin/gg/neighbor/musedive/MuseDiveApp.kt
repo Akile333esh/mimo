@@ -49,6 +49,7 @@ class AppStatus {
     val appInFront = MutableStateFlow(false)
     val trace = CommandTrace()
     val screenshotSharing = MutableStateFlow(false)
+    val alternateDeviceTurn = MutableStateFlow(false)
 }
 
 /** How Muse's work on the phone ended, as the in-app notice shows it. */
