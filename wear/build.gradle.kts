@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "gg.neighbor.musedive.wear"
     compileSdk = 36
+    sourceSets["main"].res.srcDir(rootProject.file("branding/res"))
 
     defaultConfig {
         // Data Layer requires the handheld and watch packages and certificates to match.

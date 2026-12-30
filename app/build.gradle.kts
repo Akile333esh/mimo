@@ -9,6 +9,7 @@ plugins {
 android {
     namespace = "gg.neighbor.musedive"
     compileSdk = 36
+    sourceSets["main"].res.srcDir(rootProject.file("branding/res"))
 
     defaultConfig {
         applicationId = "gg.neighbor.musedive"
