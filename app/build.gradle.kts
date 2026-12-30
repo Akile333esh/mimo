@@ -50,6 +50,8 @@ android {
 }
 
 dependencies {
+    implementation(libs.play.services.wearable)
+    implementation(project(":wear-protocol"))
     implementation(project(":core"))
     implementation(project(":avatar"))
     implementation(libs.kotlinx.coroutines.android)

@@ -46,6 +46,7 @@ import gg.neighbor.musedive.ui.theme.SectionHeading
 import gg.neighbor.musedive.ui.theme.Signal
 import gg.neighbor.musedive.ui.theme.Space
 import gg.neighbor.musedive.ui.theme.StatusRow
+import gg.neighbor.musedive.watch.WatchSetupActivity
 
 @Composable
 fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onSetup: () -> Unit) {
@@ -81,6 +82,9 @@ fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onS
             item {
                 PageTop(stringResource(R.string.details_title), onBack)
                 LanguagePicker()
+                ActionRow(stringResource(R.string.watch_setup_title), {
+                    WatchSetupActivity.open(context)
+                })
                 SectionHeading("02", stringResource(R.string.details_link))
                 Module {
                     Text(stringResource(if (policy.paused) R.string.link_paused else Notifications.linkText(link)),

@@ -19,3 +19,5 @@ rootProject.name = "Mimo"
 include(":core")
 include(":app")
 include(":avatar")
+include(":wear")
+include(":wear-protocol")

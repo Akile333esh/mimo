@@ -2,6 +2,8 @@
 
 Mimo is an Android and Wear OS assistant in development, based on [MuseDive for Android](https://github.com/notef-neighbor/musedive-android). See the [Mimo development baseline](docs/MIMO-BASELINE.md) for build and device verification.
 
+The [watch controls guide](docs/WATCH-LOCK.md) covers nearby watch approval and phone lock testing.
+
 ## Upstream MuseDive documentation
 
 [日本語](README.ja.md)

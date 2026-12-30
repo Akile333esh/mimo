@@ -76,7 +76,9 @@ fun Onboarding(resumes: Int, onPair: () -> Unit, onDone: () -> Unit) {
     val state = remember(resumes, refresh) { SetupState.read(context) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
     BackHandler(index > 0) { move(if (state.agreed) index - 1 else 0) }
-    SetupPage(Step.entries[index], state) { action ->
+    SetupPage(Step.entries[index], state, watchControls = {
+        gg.neighbor.musedive.watch.WatchSetupActivity.open(context)
+    }) { action ->
         when (action) {
             SetupAction.BACK -> move(if (state.agreed) index - 1 else 0)
             SetupAction.NEXT -> move(index + 1)
@@ -116,7 +118,12 @@ fun Onboarding(resumes: Int, onPair: () -> Unit, onDone: () -> Unit) {
 }
 
 @Composable
-internal fun SetupPage(requested: Step, state: SetupState, act: (SetupAction) -> Unit) {
+internal fun SetupPage(
+    requested: Step,
+    state: SetupState,
+    watchControls: (() -> Unit)? = null,
+    act: (SetupAction) -> Unit,
+) {
     // A restored activity may point past the disclosure even after consent was withdrawn.
     val step = if (!state.agreed && requested > Step.DISCLOSURE) Step.DISCLOSURE else requested
     val granted = when (step) {
@@ -154,7 +161,10 @@ internal fun SetupPage(requested: Step, state: SetupState, act: (SetupAction) ->
                     StepControls(step, act)
                 }
             }
-            if (step == Step.WELCOME) LanguagePicker(code = "")
+            if (step == Step.WELCOME) {
+                LanguagePicker(code = "")
+                watchControls?.let { ActionRow(stringResource(R.string.watch_setup_title), it) }
+            }
             if (step == Step.ACCESSIBILITY && granted == false && Build.VERSION.SDK_INT >= 33) {
                 Module(Modifier.padding(top = Space.l)) {
                     Text(stringResource(R.string.setup_restricted_title), style = MuseType.headline)

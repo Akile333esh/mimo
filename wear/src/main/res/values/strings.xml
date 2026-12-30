@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Mimo</string>
+    <string name="lock_phone">Lock phone</string>
+    <string name="check_status">Check status</string>
+    <string name="connecting">Contacting phone…</string>
+    <string name="phone_locked">Phone locked</string>
+    <string name="phone_unlocked">Phone unlocked</string>
+    <string name="watch_approval">Approve this watch in Mimo on your phone.</string>
+    <string name="phone_setup">Enable device lock in Mimo on your phone.</string>
+    <string name="phone_credential">Set a screen lock on your phone.</string>
+    <string name="lock_unconfirmed">Lock unconfirmed. Check status.</string>
+    <string name="phone_unavailable">No single nearby Mimo phone found.</string>
+    <string name="connection_lost">Connection failed. Check status before retrying.</string>
+</resources>

@@ -1,0 +1,32 @@
+# Mimo watch controls
+
+The Wear OS app offers **Lock phone** and **Check status**. Open **Watch controls** from the phone app's welcome screen or Details page. This setup is independent of Muse pairing and accessibility access.
+
+## Build and install
+
+Use JDK 21 and Android SDK platform 36. On Windows without the optional native avatar toolchain, run the following from the repository root.
+
+```powershell
+.\gradlew.bat :app:assembleDebug :wear:assembleDebug :app:testDebugUnitTest :wear-protocol:test :core:test --no-configuration-cache -x :avatar:buildAndroidPixel -x :avatar:buildHostPixel
+```
+
+Install `app/build/outputs/apk/debug/app-debug.apk` on the phone and `wear/build/outputs/apk/debug/wear-debug.apk` on the watch. Use `adb -s <device> install -r <apk>` for each device. Data Layer requires the same application ID and signing certificate across the two APKs. Use both debug APKs from the same build environment. Treat these as development builds.
+
+## Verify on a paired phone and watch
+
+Keep the devices paired and nearby. Open Mimo on both and check that the watch asks for approval before enrollment.
+
+1. On the phone, open **Watch controls** and tap **Enable device lock**. Review and confirm Android's device-admin prompt. Mimo requests the force-lock policy. Have your normal screen credential available for the test.
+2. Tap **Find nearby watches** on the phone and approve the Galaxy Watch by name.
+3. With the phone unlocked, tap **Check status** on the watch. Expect **Phone unlocked**.
+4. Tap **Lock phone** on the watch. Verify the phone enters the lock screen and the watch returns **Phone locked**.
+5. Unlock the phone normally and tap **Check status** on the watch. Expect **Phone unlocked**.
+6. On the phone, select **Revoke approved watch**. Verify that the watch again asks for approval, including when the watch requests a lock. **Disable device lock** removes the device-admin grant.
+
+## Authorization
+
+Google Play services authenticates Data Layer traffic against the APK's application ID and signing identity. The phone additionally checks that the sender is the explicitly approved node and is reachable nearby. Approval is revocable on the phone. Lock requests use an eight-second, single-use challenge bound to the approved node. A restart or revocation invalidates outstanding challenges. The watch issues a lock request only from its lock button.
+
+The phone calls Android's `DevicePolicyManager.lockNow()` under the force-lock grant. It requires a configured screen credential and verifies the postcondition with `KeyguardManager.isDeviceLocked`. A missing response is reported as unconfirmed or a connection error. **Check status** requests a fresh reading.
+
+References: [Data Layer security](https://developer.android.com/training/wearables/data/overview) and [Android device lock API](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#lockNow()).

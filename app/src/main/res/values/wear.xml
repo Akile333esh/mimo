@@ -1,0 +1,16 @@
+<resources>
+    <string-array name="android_wear_capabilities">
+        <item>mimo_lock_phone_v1</item>
+    </string-array>
+    <string name="watch_setup_title">Watch controls</string>
+    <string name="watch_setup_intro">Approve your nearby Mimo watch to let it lock this phone and check its lock status. Device admin grants Mimo the force-lock policy. A phone PIN, pattern, or password may be required after locking.</string>
+    <string name="watch_admin_enable">Enable device lock</string>
+    <string name="watch_admin_disable">Disable device lock</string>
+    <string name="watch_admin_explanation">Mimo uses this policy to lock the phone when your approved watch requests it.</string>
+    <string name="watch_scan">Find nearby watches</string>
+    <string name="watch_authorize">Approve %1$s</string>
+    <string name="watch_approved">Approved watch: %1$s</string>
+    <string name="watch_revoke">Revoke approved watch</string>
+    <string name="watch_none">No nearby Mimo watches found.</string>
+    <string name="watch_scan_error">Could not find watches. Check the connection and try again.</string>
+</resources>
