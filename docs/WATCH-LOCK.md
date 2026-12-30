@@ -30,3 +30,10 @@ Google Play services authenticates Data Layer traffic against the APK's applicat
 The phone calls Android's `DevicePolicyManager.lockNow()` under the force-lock grant. It requires a configured screen credential and verifies the postcondition with `KeyguardManager.isDeviceLocked`. A missing response is reported as unconfirmed or a connection error. **Check status** requests a fresh reading.
 
 References: [Data Layer security](https://developer.android.com/training/wearables/data/overview) and [Android device lock API](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#lockNow()).
+
+## Verification record
+
+- Both debug APKs built on Windows with JDK 21 and the optional native avatar excluded. APK inspection confirmed the same application ID and signing certificate on both devices.
+- All 241 host tests passed, including tests for unapproved requests, invalid payloads, wrong-node challenges, expiry, replay and revocation.
+- Installed and launched on the Galaxy S24 FE (Android 17, One UI 9) and Galaxy Watch 7 (Android 16, API 36). Before approval, the watch displayed the approval requirement.
+- The Galaxy S24 FE was unlocked before the user tapped **Lock phone** on the watch. Android's trust service independently reported the owner state changing from `deviceLocked=0` to `deviceLocked=1`. The user observed the phone lock and confirmed the watch displayed **Phone locked**. Wireless ADB was unavailable for direct watch UI readback during the lock test.

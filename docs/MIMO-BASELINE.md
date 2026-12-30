@@ -6,7 +6,7 @@
 - [x] Confirmed Java 17 and Android SDK platform 36 are present. MuseDive compiles and targets API 36, with min SDK 26. WearMouse uses API 34 for min, target and compile.
 - [x] Verified the connected Galaxy S24 FE (SM-S721B) reports Android 17, API 37 and One UI 9.
 - [x] Verified the Mimo launcher label with aapt, validated the debug APK signature and installed the build through ADB. The app cold-started successfully on the Galaxy S24 FE.
-- [ ] Verify authenticated watch commands and phone lock status on the Galaxy Watch 7 and Galaxy S24 FE.
+- [x] Verified watch approval, phone locking, and lock-status reporting on the Galaxy Watch 7 and Galaxy S24 FE. See the [watch verification record](WATCH-LOCK.md#verification-record).
 
 ## Architecture
 
