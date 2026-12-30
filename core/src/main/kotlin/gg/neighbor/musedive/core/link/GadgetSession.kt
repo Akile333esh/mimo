@@ -49,6 +49,7 @@ class GadgetSession(
     private val keys: X25519KeySource = X25519KeySource.Random,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val handshakeTimeoutMs: Long = HANDSHAKE_TIMEOUT_MS,
+    private val maySendScreenshot: (GadgetSession) -> Boolean = { true },
 ) {
     sealed class Outcome {
         data class Closed(val reason: String) : Outcome()
@@ -91,11 +92,13 @@ class GadgetSession(
         service: MuseServiceType = MuseServiceType.DAEMON,
         headers: List<MuseHeader> = emptyList(),
         timeoutMs: Long = 8_000,
+        allowSend: () -> Boolean = { true },
     ): HttpReply? {
         val t = transport ?: return null
         var streamId = 0L
         try {
             val pending = sendLock.withLock {
+                if (!allowSend()) return null
                 val opened = t.encryptHttpRequest(method, path, body, service, headers)
                 streamId = opened.streamId
                 sideStreams.expectReply(streamId).also { opened.frames.forEach { socket.send(it) } }
@@ -141,9 +144,12 @@ class GadgetSession(
     }
 
     /** Uploads a file into the owner's Muse VM (`POST /fs/upload`); true when Muse stored it. */
-    suspend fun uploadFile(path: String, data: ByteArray, filename: String, mimeType: String): Boolean {
+    suspend fun uploadFile(path: String, data: ByteArray, filename: String, mimeType: String,
+        allowSend: () -> Boolean = { true },
+    ): Boolean {
         val form = UploadForm.build(path, data, filename, mimeType)
-        val reply = request("POST", "/fs/upload", form.body, MuseServiceType.DAEMON, listOf(MuseHeader("content-type", form.contentType)))
+        val reply = request("POST", "/fs/upload", form.body, MuseServiceType.DAEMON,
+            listOf(MuseHeader("content-type", form.contentType)), allowSend = allowSend)
         return reply != null && reply.status in 200..299
     }
 
@@ -279,7 +285,12 @@ class GadgetSession(
             }
             return
         }
-        val params = message.obj("params") ?: JsonObject(emptyMap())
+        val rawParams = message["params"]
+        if (rawParams != null && rawParams !is JsonObject) {
+            invokes.launch { sendResult(invokeId, LinkResult.error("params must be an object")) }
+            return
+        }
+        val params = rawParams ?: JsonObject(emptyMap())
         // Runs up to its first suspension right here, so the handler takes its place in the command queue in
         // the order Muse sent the invokes, before the next frame is read.
         invokes.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -295,9 +306,11 @@ class GadgetSession(
     }
 
     private suspend fun sendResult(invokeId: String, result: JsonObject) {
-        val message = LinkResult.fitted(invokeId, result)
         try {
-            sendControl(message)
+            sendControl {
+                val safe = if (maySendScreenshot(this)) result else LinkResult.withoutScreenshot(result)
+                LinkResult.fitted(invokeId, safe)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -314,11 +327,13 @@ class GadgetSession(
         private const val REFUSAL_WAIT_MS = 2_000L
     }
 
-    private suspend fun sendControl(message: JsonObject) {
+    private suspend fun sendControl(message: JsonObject) = sendControl { message }
+
+    private suspend fun sendControl(message: () -> JsonObject) {
         val t = transport ?: throw MuseNoiseException.Protocol("not connected")
-        val framed = MuseControlFraming.encode(message)
-        if (framed.size > MuseControlFraming.MAX_CONTROL_MESSAGE_BYTES) throw MuseNoiseException.PayloadTooLarge(framed.size)
         sendLock.withLock {
+            val framed = MuseControlFraming.encode(message())
+            if (framed.size > MuseControlFraming.MAX_CONTROL_MESSAGE_BYTES) throw MuseNoiseException.PayloadTooLarge(framed.size)
             t.encryptBodyChunk(controlStreamId, framed, MuseServiceType.GADGET).forEach { socket.send(it) }
         }
     }

@@ -20,10 +20,13 @@ import gg.neighbor.musedive.core.command.ScreenSnapshot
 class ScreenTreeReader(private val service: AccessibilityService, private val display: DisplayInfo) {
     fun read(): ScreenSnapshot {
         val size = display.sizeDp()
+        val start = service.rootInActiveWindow
+        val active = start?.packageName?.toString()
         val raw = mutableListOf<ScreenItem>()
         val covering = mutableListOf<Rect>()
         val packages = mutableSetOf<String>()
         var keyboard = false
+        var sensitive = false
         // Topmost first, so each window knows what lies above it.
         for (window in service.windows.sortedByDescending { it.layer }) {
             when (window.type) {
@@ -39,19 +42,31 @@ class ScreenTreeReader(private val service: AccessibilityService, private val di
             val root = window.root ?: continue
             val app = root.packageName?.toString()?.also(packages::add)
             val budget = intArrayOf(MAX_NODES)
-            collect(root, Scope(bounds, covering.toList(), app), raw, budget)
+            val scope = Scope(bounds, covering.toList(), app)
+            collect(root, scope, raw, budget)
+            sensitive = sensitive || scope.sensitive || budget[0] < 0
             covering += bounds
         }
-        val active = service.rootInActiveWindow?.packageName?.toString()
-        return ScreenSnapshot(size.x, size.y, ScreenItems.arrange(raw, size.x, size.y), active, keyboard, packages)
+        val end = service.rootInActiveWindow
+        if (end?.windowId != start?.windowId || end?.packageName?.toString() != active) sensitive = true
+        return ScreenSnapshot(size.x, size.y, ScreenItems.arrange(raw, size.x, size.y), active, keyboard, packages,
+            sensitive = sensitive, windowId = start?.windowId)
     }
 
     /** The window being read: its bounds, the windows above it and its app. */
-    private class Scope(val window: Rect, val above: List<Rect>, val app: String?)
+    private class Scope(val window: Rect, val above: List<Rect>, val app: String?) {
+        var sensitive = false
+    }
 
     private fun collect(node: AccessibilityNodeInfo, scope: Scope, out: MutableList<ScreenItem>, budget: IntArray) {
         if (budget[0]-- <= 0) return
+        if (node.isVisibleToUser && node.isPassword) scope.sensitive = true
+        if (Build.VERSION.SDK_INT >= 34 && node.isVisibleToUser && node.isAccessibilityDataSensitive && !node.isPassword) {
+            scope.sensitive = true
+            return
+        }
         if (node.isVisibleToUser) item(node, scope)?.let(out::add)
+        if (node.isPassword) return
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             collect(child, scope, out, budget)

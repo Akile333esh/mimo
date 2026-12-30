@@ -12,9 +12,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The tool surface must stay identical to MuseDive for iPhone's `MuseBridge.registeredCommands()` so the same Muse
- * instructions work on both phones. The table below is copied from the iPhone app (names, parameter names, types,
- * required or optional, timeouts).
+ * Mimo preserves the Muse command names and parameter types. Sensitive actions have longer review windows.
  */
 class GadgetToolsTest {
     companion object {
@@ -27,12 +25,12 @@ class GadgetToolsTest {
             "camera.capture" to Triple(emptyMap(), mapOf("quality" to "number"), 30000),
             "phone.screen" to Triple(emptyMap(), mapOf("include_image" to "boolean", "upload" to "boolean"), 30000),
             "phone.tap" to Triple(emptyMap(), mapOf("x" to "number", "y" to "number", "label" to "string", "index" to "integer",
-                "double" to "boolean", "long_press_ms" to "integer", "wait_s" to "number"), 45000),
+                "double" to "boolean", "long_press_ms" to "integer", "wait_s" to "number"), 60000),
             "phone.type" to Triple(mapOf("text" to "string"), mapOf("x" to "number", "y" to "number", "label" to "string",
-                "index" to "number", "enter" to "boolean", "clear" to "boolean", "refocus" to "boolean", "method" to "string"), 60000),
-            "phone.key" to Triple(mapOf("key" to "string"), emptyMap(), 15000),
+                "index" to "number", "enter" to "boolean", "clear" to "boolean", "refocus" to "boolean", "method" to "string"), 65000),
+            "phone.key" to Triple(mapOf("key" to "string"), emptyMap(), 60000),
             "phone.swipe" to Triple(emptyMap(), mapOf("direction" to "string", "from_x" to "number", "from_y" to "number",
-                "to_x" to "number", "to_y" to "number", "speed" to "integer"), 30000),
+                "to_x" to "number", "to_y" to "number", "speed" to "integer"), 60000),
             "phone.open" to Triple(mapOf("name" to "string"), emptyMap(), 45000),
             "phone.home" to Triple(emptyMap(), emptyMap(), 30000),
             "phone.back" to Triple(emptyMap(), emptyMap(), 20000),
@@ -46,7 +44,7 @@ class GadgetToolsTest {
         section.orEmpty().mapValues { it.value.jsonObject["type"]!!.jsonPrimitive.content }
 
     @Test
-    fun namesParametersAndTimeoutsMatchTheIphone() {
+    fun namesParametersAndTimeoutsMatchThePublishedContract() {
         assertEquals(IPHONE_TOOLS, GadgetTools.names)
         for ((name, spec) in IPHONE_PARAMS) {
             val tool = GadgetTools.commands[name]!!.jsonObject

@@ -53,6 +53,7 @@ fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onS
     val context = LocalContext.current
     val app = context.museDive
     val link by app.status.link.collectAsState()
+    val screenshotSharing by app.status.screenshotSharing.collectAsState()
     val trace by app.status.trace.entries.collectAsState()
     val heard by app.status.heard.collectAsState()
     val reply by app.status.reply.collectAsState()
@@ -100,6 +101,12 @@ fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onS
                         }
                     }
                     Toggle(stringResource(R.string.home_pause), policy.paused, app.prefs::setPaused)
+                    if (link == AppStatus.Link.Ready && !policy.paused && android.os.Build.VERSION.SDK_INT >= 34) {
+                        Toggle(stringResource(R.string.security_screenshot_sharing), screenshotSharing) {
+                            MuseLinkService.instance?.setScreenshotSharing(it)
+                        }
+                        Text(stringResource(R.string.security_screenshot_warning), style = MuseType.note)
+                    }
                 }
                 SectionHeading("03", stringResource(R.string.details_setup))
                 Module {

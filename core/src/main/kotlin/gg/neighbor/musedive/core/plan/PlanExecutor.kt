@@ -31,6 +31,7 @@ class PlanExecutor(
     private val owner: () -> OwnerPolicy = { OwnerPolicy() },
     private val typer: TextTyper = TextTyper(phone, clock),
     private val tuning: Tuning = Tuning(),
+    private val approveStep: suspend (Step) -> Boolean = { true },
 ) {
     data class Tuning(
         /** How long a page may take to show a label a TAP names. */
@@ -61,6 +62,10 @@ class PlanExecutor(
             val started = clock.nowMs()
             val reason = try {
                 check()
+                if (step is Step.Type || step is Step.Scroll || step == Step.Enter) {
+                    if (!approveStep(step)) throw Stop(Reason.APPROVAL)
+                    check()
+                }
                 perform(step)
                 Reason.OK
             } catch (stop: Stop) {
@@ -104,7 +109,7 @@ class PlanExecutor(
         val apps = phone.launcherApps()
         val app = names.firstNotNullOfOrNull { (AppMatcher.match(apps, it) as? AppMatcher.Result.Found)?.app }
             ?: throw Stop(Reason.APP_NOT_FOUND)
-        if (app.packageName in owner().blockedPackages) throw Stop(Reason.POLICY)
+        if (owner().blocksScreen(app.packageName, emptySet())) throw Stop(Reason.POLICY)
         val start = clock.nowMs()
         if (!phone.launch(app)) throw Stop(Reason.APP_NOT_OPENED)
         verifyWindow(start, tuning.openMs, Reason.APP_NOT_OPENED) { it == app.packageName }
@@ -118,9 +123,16 @@ class PlanExecutor(
         val spots = found.map { it.centerX.toInt() to it.centerY.toInt() }.distinct()
         if (spots.size > 1) throw Stop(Reason.LABEL_AMBIGUOUS)
         val target = found.first()
+        if (!approveStep(Step.Tap(labels))) throw Stop(Reason.APPROVAL)
+        check()
+        val restored = snapshot() ?: throw Stop(Reason.APPROVAL)
+        val refreshed = ScreenText.exactMatches(restored.items, labels).firstOrNull()
+            ?: throw Stop(Reason.APPROVAL)
+        if (TreeSignature.of(restored) != TreeSignature.of(shown) ||
+            refreshed.copy(ref = null) != target.copy(ref = null)) throw Stop(Reason.APPROVAL)
         baseline = TreeSignature.of(shown)
         val start = clock.nowMs()
-        phone.tap(target.centerX, target.centerY, TapKind.Single, target) ?: throw Stop(Reason.INPUT_FAILED)
+        phone.tap(refreshed.centerX, refreshed.centerY, TapKind.Single, refreshed) ?: throw Stop(Reason.INPUT_FAILED)
         Settle.waitForQuiet(phone, clock, start)
         unchecked = true
     }
@@ -202,6 +214,6 @@ class PlanExecutor(
 
     private fun allowed(visible: Set<String>) {
         val policy = owner()
-        if (policy.paused || policy.blocksAny(visible)) throw Stop(Reason.POLICY)
+        if (policy.paused || phone.isDeviceLocked() || policy.blocksScreen(phone.activePackage(), visible)) throw Stop(Reason.POLICY)
     }
 }

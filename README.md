@@ -3,6 +3,7 @@
 Mimo is an Android and Wear OS assistant in development, based on [MuseDive for Android](https://github.com/notef-neighbor/musedive-android). See the [Mimo development baseline](docs/MIMO-BASELINE.md) for build and device verification.
 
 The [watch controls guide](docs/WATCH-LOCK.md) covers nearby watch approval and phone lock testing.
+See [Security](SECURITY.md) for action approval, protected apps, and screenshot sharing.
 
 ## Upstream MuseDive documentation
 
@@ -16,7 +17,7 @@ the on-screen text, taps, swipes, types (Japanese and emoji included) and opens 
 
 This independent community project requires your own Muse. No ESP32 board is needed. Our tested same-phone setup uses a Mac and USB once. See below for a community report about pairing without a Mac. See [Pair with Muse](#pair-with-muse). The app is under development. Check the active screen before asking Muse to perform sensitive actions.
 
-**Privacy.** When requested, screen content, screenshots and voice input can be sent to your Muse on Meta's servers. The latest uploaded screen image stays in your Muse until replaced. Exclude sensitive apps in Details. Pause in the notification or disable MuseDive in Android accessibility settings to stop control. Keep pairing files and SDK tokens private.
+**Privacy.** Screen text and voice input can be sent to your Muse on Meta's servers. Screenshots require an explicit opt-in for the current connection. The latest uploaded screen image stays in your Muse until replaced. Exclude sensitive apps in Details. Pause in the notification or disable Mimo in Android accessibility settings to stop control. Keep pairing files and SDK tokens private.
 
 ## Build from source
 
@@ -38,7 +39,7 @@ Release builds run `:app:verifyReleasePairing` automatically. Run `./gradlew :ap
 
 For the signed build, download the APK from Releases, compare its SHA-256 against the release checksum, then open the APK on your phone. The following debug instructions are for developers.
 
-Android 8.0 (API 26) or later. Screenshots for Muse need Android 11, the keyboard-independent typing method
+Android 8.0 (API 26) or later. Screenshots for Muse need Android 14, the keyboard-independent typing method
 Android 13.
 
 - With a USB cable and developer options on: `adb install -r app/build/outputs/apk/debug/app-debug.apk`.

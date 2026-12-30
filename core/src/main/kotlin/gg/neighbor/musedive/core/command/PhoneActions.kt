@@ -49,6 +49,7 @@ data class TextField(
  */
 interface PhoneActions {
     fun readiness(): Readiness
+    fun isDeviceLocked(): Boolean = false
 
     /** Monotonic time of the latest window, content or scroll event: the settle wait watches it. */
     fun lastEventMs(): Long
@@ -58,6 +59,7 @@ interface PhoneActions {
 
     /** The app of the active window, without reading its content. */
     fun activePackage(): String?
+    fun activeWindowId(): Int? = null
 
     /** The apps of every window on the screen (split screen, dialogs over an app), without reading their content. */
     fun visiblePackages(): Set<String>
@@ -81,7 +83,7 @@ interface PhoneActions {
     /** Packages of the default launcher (Home). */
     fun homePackages(): Set<String>
 
-    suspend fun screenshot(maxSide: Int, quality: Double): Screenshot
+    suspend fun screenshot(maxSide: Int, quality: Double, windowId: Int?): Screenshot
 
     suspend fun focusedField(): TextField?
 

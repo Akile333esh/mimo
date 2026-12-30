@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import gg.neighbor.musedive.a11y.AccessibilityPhone
 import gg.neighbor.musedive.a11y.AndroidClock
 import gg.neighbor.musedive.core.command.PhoneDispatcher
+import gg.neighbor.musedive.core.command.ActionApproval
 import gg.neighbor.musedive.core.link.GadgetConnection
 import gg.neighbor.musedive.core.link.MuseEndpoints
 import gg.neighbor.musedive.core.muse.MusePairingRecord
@@ -54,7 +55,7 @@ class LinkRoundTripTest {
         check(BuildConfig.DEBUG && Build.HARDWARE in setOf("ranchu", "goldfish"))
         AccessibilityCommandsTest.enableService()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val dispatcher = PhoneDispatcher(AccessibilityPhone(context), AndroidClock)
+        val dispatcher = PhoneDispatcher(AccessibilityPhone(context), AndroidClock, approval = ActionApproval { true })
         val pairing = control("reset", buildJsonObject {}).getValue("record").jsonObject
         val connection = GadgetConnection(
             requireNotNull(MusePairingRecord.fromJson(pairing)), OkHttpMuseHttp(), OkHttpSockets(),

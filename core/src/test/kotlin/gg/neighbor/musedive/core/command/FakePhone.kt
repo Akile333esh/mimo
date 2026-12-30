@@ -17,6 +17,7 @@ class FakeClock(var now: Long = 1_000) : Clock {
  */
 class FakePhone(val clock: FakeClock) : PhoneActions {
     var accessibility = true
+    var locked = false
     var imeAccess = true
     var items = mutableListOf<ScreenItem>()
     var pkg: String? = "com.example.app"
@@ -49,6 +50,7 @@ class FakePhone(val clock: FakeClock) : PhoneActions {
     }
 
     override fun readiness() = Readiness(accessibility, 35, true, imeAccess)
+    override fun isDeviceLocked() = locked
     override fun lastEventMs() = lastEvent
     override fun displaySizeDp() = Point(411.0, 914.0)
     override fun activePackage() = pkg
@@ -88,7 +90,7 @@ class FakePhone(val clock: FakeClock) : PhoneActions {
     }
 
     override fun homePackages() = setOf("com.android.launcher")
-    override suspend fun screenshot(maxSide: Int, quality: Double): Screenshot {
+    override suspend fun screenshot(maxSide: Int, quality: Double, windowId: Int?): Screenshot {
         shotsAsked += maxSide to quality
         return shooter?.invoke(maxSide, quality) ?: shot
     }

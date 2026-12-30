@@ -40,15 +40,17 @@ wait until the screen settles, then add:
 
 ## Tools
 
+Taps, swipes, typing, and keys other than Back or Home require one-time owner approval. Plans require the same approval for each equivalent input step. See [Security](../SECURITY.md).
+
 ### `phone.screen` (30 s)
 
-Params: `include_image` (boolean, default true), `upload` (boolean, default true).
+Params: `include_image` (boolean, default false), `upload` (boolean, default false). Both require the owner to enable screenshot sharing for the active Muse connection.
 
 Payload: `width`, `height` (dp); `texts`: a list of `{text, x, y, w, h}` (x, y = centre to tap, w, h = size), top
 to bottom then left to right, at most 300 entries of at most 200 characters. Optional keys appear only when true:
 `editable`, `focused`, `checked`, `selected`, `hint`, `password`. A password field is always
-`{"text": "[password field]", "password": true, …}`. With an image (Android 11+): `format: "jpeg-base64"`,
-`data_base64` (longest side 768 px) unless `include_image` is false, and `vm_image_path:
+`{"text": "[password field]", "password": true, …}`. With an image of the active app window (Android 14+): `format: "jpeg-base64"`,
+`data_base64` (longest side 768 px) when `include_image` is true, and `vm_image_path:
 "gadget-data/android-screen.jpg"` when uploaded (as on the iPhone, `upload` works without `include_image`, which keeps
 the result small); when no image could be made, `image_unavailable` gives the reason and the texts still come back.
 The uploaded screenshot stays in the VM until the next one replaces it.
@@ -62,16 +64,16 @@ The uploaded screenshot stays in the VM until the next one replaces it.
 
 Params: `quality` (number 0.3–0.85, default 0.65). Payload: `format`, `data_base64`, `width`, `height` (pixels,
 longest side 768 as on the iPhone). When the JPEG would not fit the 256 KiB budget, quality and then size go down
-until it does (at most about 190 KB). Android 11 or later.
+until it does (at most about 190 KB). Requires Android 14 or later and an active screenshot opt-in.
 
-### `phone.tap` (45 s)
+### `phone.tap` (60 s)
 
 Params: `x`, `y` (dp) or `label` (+ `index`, default 0); `double`; `long_press_ms` (100–2000); `wait_s` (0.1–5,
 fixed wait instead of settling). Payload: `tapped_x`, `tapped_y`, `confirmed_pointer: true`, `width`, `height`,
 `via` (`click_action` or `gesture`) + action result. Errors: `phone.tap requires x and y, or label`,
 `label not found on screen: <label>`.
 
-### `phone.type` (60 s)
+### `phone.type` (65 s)
 
 Params: `text` (required, any Unicode); `x`, `y` or `label` (+ `index`) to tap the field first; `enter`; `clear`;
 `refocus` (accepted, ignored); `method`: `auto` (default: `set_text`, then `paste`, then `ime` until verified),
@@ -80,18 +82,16 @@ Params: `text` (required, any Unicode); `x`, `y` or `label` (+ `index`) to tap t
 
 Payload: `requested_method`, `method`, `length`, `committed` (the field reads back the text), `enter_sent` (when
 asked), `tapped_x`/`tapped_y` (when tapped) + action result. Failures add `stage`: `focus`, `insert`, `verify` or
-`enter`. Password fields are typed into but never read back (`committed` then comes from the field's length).
-A password field that already holds text is never set as a whole (it reads as dots): the text goes in at the caret
-with `paste` or `ime`, and if neither works the error asks to retype the whole password with `clear: true`.
+`enter`. Mimo blocks AI input on credential screens.
 
-### `phone.key` (15 s)
+### `phone.key` (60 s)
 
 Param: `key`. Names: `enter`/`return`, `backspace`/`delete`, `tab`, `space`, `up`/`down`/`left`/`right`,
 `ctrl+a`/`ctrl+c`/`ctrl+x`/`ctrl+v` (`cmd+` too), `esc`/`back`, `home`, `recents`, `notifications`,
-`quick_settings`, `power`, `lock`, `screenshot`. Payload: `key`, `via` + action result. Others fail with
+`quick_settings`, `power`, `lock`. The system screenshot shortcut is disabled. Payload: `key`, `via` + action result. Others fail with
 `unsupported key on Android: <key>` and the list of names.
 
-### `phone.swipe` (30 s)
+### `phone.swipe` (60 s)
 
 Params: `direction` (`down`, `up`, `left`, `right`) or `from_x`, `from_y`, `to_x`, `to_y`; `speed` (1–40, default
 12). Payload: action result. Error: `unknown direction: <direction> (use down, up, left, right)`.

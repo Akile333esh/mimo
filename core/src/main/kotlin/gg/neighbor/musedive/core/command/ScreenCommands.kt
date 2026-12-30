@@ -28,16 +28,21 @@ internal class ScreenCommands(
             "texts" to ScreenItems.toJson(snap.items),
         )
         if (snap.keyboardVisible) payload["keyboard_visible"] = JsonPrimitive(true)
-        val inline = p.flag("include_image") != false
-        val toVm = p.flag("upload") != false
+        val inline = p.flag("include_image") == true
+        val toVm = p.flag("upload") == true
         if (inline || toVm) {
             when (val shot = shot(SCREEN_SIDE, SCREEN_QUALITY)) {
                 is Screenshot.Jpeg -> {
+                    val path = if (toVm) upload(shot.bytes) else null
+                    if (!sharingAllowed()) {
+                        payload["image_unavailable"] = JsonPrimitive("sharing_disabled")
+                        return LinkResult.ok(JsonObject(payload))
+                    }
                     if (inline) {
                         payload["format"] = JsonPrimitive("jpeg-base64")
                         payload["data_base64"] = JsonPrimitive(Base64.getEncoder().encodeToString(shot.bytes))
                     }
-                    if (toVm) upload(shot.bytes)?.let { payload["vm_image_path"] = JsonPrimitive(it) }
+                    path?.let { payload["vm_image_path"] = JsonPrimitive(it) }
                 }
                 is Screenshot.Unavailable -> payload["image_unavailable"] = JsonPrimitive(shot.reason)
             }
@@ -69,6 +74,7 @@ internal class ScreenCommands(
             "accessibility_enabled" to JsonPrimitive(r.accessibility),
             "screen_sharing" to JsonPrimitive(r.accessibility),
             "screenshot_supported" to JsonPrimitive(r.screenshotSupported),
+            "screenshot_sharing" to JsonPrimitive(sharingAllowed()),
             "ime_access" to JsonPrimitive(r.imeAccess),
             "muse_connected" to JsonPrimitive(museConnected()),
             "paused" to JsonPrimitive(paused),
@@ -77,9 +83,31 @@ internal class ScreenCommands(
         )))
     }
 
-    /** A screenshot while any window of a blocked app is on screen is never taken. */
-    private suspend fun shot(side: Int, quality: Double): Screenshot =
-        if (owner().blocksAny(phone.visiblePackages())) Screenshot.Unavailable("blocked_app") else phone.screenshot(side, quality)
+    private fun sharingAllowed() = owner().let { it.screenshotSharing && !it.paused } && !phone.isDeviceLocked()
+
+    private suspend fun shot(side: Int, quality: Double): Screenshot {
+        if (!sharingAllowed()) return Screenshot.Unavailable("sharing_disabled")
+        val before = shotContext() ?: return Screenshot.Unavailable("protected_screen")
+        if (!sharingAllowed()) return Screenshot.Unavailable("sharing_disabled")
+        val jpeg = phone.screenshot(side, quality, before.windowId)
+        if (jpeg !is Screenshot.Jpeg) return jpeg
+        if (!sharingAllowed()) return Screenshot.Unavailable("sharing_disabled")
+        if (shotContext() != before) return Screenshot.Unavailable("screen_changed")
+        if (!sharingAllowed()) return Screenshot.Unavailable("sharing_disabled")
+        return jpeg
+    }
+
+    private data class ShotContext(val packageName: String, val windowId: Int?, val packages: Set<String>, val lastEvent: Long)
+
+    private suspend fun shotContext(): ShotContext? {
+        val active = phone.activePackage() ?: return null
+        val packages = phone.visiblePackages()
+        if (owner().blocksScreen(active, packages)) return null
+        val snap = phone.snapshot()?.takeIf { it.packageName == active } ?: return null
+        if (active !in snap.visiblePackages || owner().blocksScreen(active, snap.visiblePackages) || snap.sensitive ||
+            snap.keyboardVisible || snap.items.any { it.password } || phone.activePackage() != active) return null
+        return ShotContext(active, snap.windowId, packages, phone.lastEventMs())
+    }
 
     /** Lower quality, then a smaller side, until the inline JPEG fits Muse's control budget. */
     private suspend fun fittedShot(quality: Double): Screenshot {

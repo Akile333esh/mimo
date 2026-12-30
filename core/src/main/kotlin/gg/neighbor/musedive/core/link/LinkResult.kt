@@ -21,6 +21,15 @@ object LinkResult {
         payload?.let { put("payload", it) }
     }
 
+    internal fun withoutScreenshot(result: JsonObject): JsonObject {
+        val payload = result["payload"] as? JsonObject ?: return result
+        if ("data_base64" !in payload && "vm_image_path" !in payload) return result
+        if ("texts" !in payload) return error("camera.capture unavailable: sharing_disabled")
+        val stripped = payload - setOf("format", "data_base64", "vm_image_path")
+        return JsonObject(result + ("payload" to JsonObject(stripped +
+            ("image_unavailable" to JsonPrimitive("sharing_disabled")))))
+    }
+
     /**
      * The message to send for [result]: as it is when it fits; without the inline image (`image_omitted`) when the
      * image is what made it too big; else an error, so Muse is never left waiting for a result that cannot be sent.

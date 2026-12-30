@@ -6,26 +6,26 @@ package gg.neighbor.musedive.a11y
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.os.Build
-import android.view.Display
 import androidx.annotation.RequiresApi
 import gg.neighbor.musedive.core.command.Screenshot
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-/** Screenshots through the accessibility service (Android 11+), as a JPEG whose longest side is capped. */
+/** Captures a specific Android 14+ window as a capped JPEG. */
 class Screenshotter(private val service: AccessibilityService) {
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Dispatchers.IO.asExecutor()
 
-    suspend fun jpeg(maxSide: Int, quality: Double): Screenshot {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Screenshot.Unavailable("api_level")
-        var shot = take()
+    suspend fun jpeg(windowId: Int, maxSide: Int, quality: Double): Screenshot {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return Screenshot.Unavailable("api_level")
+        var shot = take(windowId)
         // The system allows about three screenshots a second.
         if (shot is Shot.Failed && shot.code == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
             delay(RETRY_MS)
-            shot = take()
+            shot = take(windowId)
         }
         return when (shot) {
             is Shot.Taken -> encode(shot.bitmap, maxSide, quality)
@@ -38,16 +38,20 @@ class Screenshotter(private val service: AccessibilityService) {
         class Failed(val code: Int) : Shot()
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
-    private suspend fun take(): Shot = suspendCancellableCoroutine { cont ->
-        service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, object : AccessibilityService.TakeScreenshotCallback {
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private suspend fun take(windowId: Int): Shot = suspendCancellableCoroutine { cont ->
+        service.takeScreenshotOfWindow(windowId, executor, object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                val buffer = result.hardwareBuffer
-                val hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
-                val software = hardware?.copy(Bitmap.Config.ARGB_8888, false)
-                hardware?.recycle()
-                buffer.close()
-                if (cont.isActive) cont.resume(if (software != null) Shot.Taken(software) else Shot.Failed(-1))
+                val software = result.hardwareBuffer.use { buffer ->
+                    val hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                    try {
+                        hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                    } finally {
+                        hardware?.recycle()
+                    }
+                }
+                if (software == null) cont.resume(Shot.Failed(-1))
+                else cont.resume(Shot.Taken(software)) { _, taken, _ -> taken.bitmap.recycle() }
             }
 
             override fun onFailure(errorCode: Int) {

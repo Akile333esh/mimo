@@ -9,14 +9,20 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** What the owner allows right now. */
-data class OwnerPolicy(val paused: Boolean = false, val blockedPackages: Set<String> = emptySet()) {
+data class OwnerPolicy(
+    val paused: Boolean = false,
+    val blockedPackages: Set<String> = emptySet(),
+    val screenshotSharing: Boolean = false,
+    val protectedActivePackages: Set<String> = emptySet(),
+) {
     fun blocksAny(packages: Collection<String?>): Boolean = packages.any { it != null && it in blockedPackages }
+    fun blocksScreen(active: String?, visible: Collection<String?>): Boolean =
+        active in protectedActivePackages || active in blockedPackages || blocksAny(visible)
 
     /** [snap] without anything of a blocked app: nothing at all when the active window is one. */
     fun readable(snap: ScreenSnapshot): ScreenSnapshot = when {
-        snap.packageName in blockedPackages -> snap.copy(items = emptyList())
-        snap.items.any { it.app in blockedPackages } -> snap.copy(items = snap.items.filter { it.app !in blockedPackages })
-        else -> snap
+        snap.packageName in blockedPackages || snap.packageName in protectedActivePackages -> snap.copy(items = emptyList())
+        else -> snap.copy(items = snap.items.filter { it.app !in blockedPackages && it.app !in protectedActivePackages })
     }
 }
 
@@ -30,7 +36,14 @@ internal class ActionResults(
     private val owner: () -> OwnerPolicy,
 ) {
     /** The screen as Muse may see it: nothing of an app the owner blocked. */
-    suspend fun readable(): ScreenSnapshot? = phone.snapshot()?.let(owner()::readable)
+    suspend fun readable(): ScreenSnapshot? {
+        val policy = owner()
+        if (policy.paused || phone.isDeviceLocked() || policy.blocksScreen(phone.activePackage(), emptySet())) return null
+        val snap = phone.snapshot() ?: return null
+        val latest = owner()
+        if (latest.paused || phone.isDeviceLocked()) return null
+        return latest.readable(snap)
+    }
 
     suspend fun signature(): Int? = readable()?.let(TreeSignature::of)
 

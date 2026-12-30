@@ -43,6 +43,7 @@ class LinkLargeMessagesTest {
         }
         lateinit var connection: GadgetConnection
         val dispatcher = PhoneDispatcher(phone, phone.clock, museConnected = { true },
+            owner = { gg.neighbor.musedive.core.command.OwnerPolicy(screenshotSharing = true) },
             upload = { bytes -> connection.session?.uploadFile(GadgetTools.SCREEN_UPLOAD_PATH, bytes, "android-screen.jpg", "image/jpeg")
                 ?.takeIf { it }?.let { GadgetTools.SCREEN_UPLOAD_PATH } })
         connection = GadgetConnection(muse.record(), muse.http, muse.sockets, "0.1.0", dispatcher::handle)
@@ -58,7 +59,7 @@ class LinkLargeMessagesTest {
         val bytes = jpeg(150_000)
         val (muse, _, _) = linkedPhone(bytes)
         val vm = muse.awaitRegistered(1)
-        val payload = vm.invoke("phone.screen")!!.obj("payload")!!
+        val payload = vm.invoke("phone.screen", params("include_image" to true, "upload" to true))!!.obj("payload")!!
         assertContentEquals(bytes, Base64.getDecoder().decode(payload.string("data_base64")))
         assertEquals(GadgetTools.SCREEN_UPLOAD_PATH, payload.string("vm_image_path"))
         val upload = vm.uploads.single()
@@ -78,7 +79,7 @@ class LinkLargeMessagesTest {
     @Test
     fun aScreenTooBigToSendInlineComesWithoutItsImage() = runTest {
         val (muse, _, _) = linkedPhone(jpeg(300_000))
-        val payload = muse.awaitRegistered(1).invoke("phone.screen", params("upload" to false))!!.obj("payload")!!
+        val payload = muse.awaitRegistered(1).invoke("phone.screen", params("include_image" to true))!!.obj("payload")!!
         assertNull(payload["data_base64"])
         assertEquals("exceeded_256kb_budget", payload.string("image_omitted"))
         assertTrue("Photos" in payload["texts"].toString())
@@ -90,15 +91,37 @@ class LinkLargeMessagesTest {
         val phone = FakePhone(FakeClock()).apply { show("Photos" to (100.0 to 100.0)) }
         lateinit var session: GadgetSession
         val dispatcher = PhoneDispatcher(phone, phone.clock,
+            owner = { gg.neighbor.musedive.core.command.OwnerPolicy(screenshotSharing = true) },
             upload = { bytes -> if (session.uploadFile(GadgetTools.SCREEN_UPLOAD_PATH, bytes, "s.jpg", "image/jpeg")) "uploaded" else null })
         session = GadgetSession(vm.socket, MuseApi.registerParams("gadget-e2e001", "0.1.0"), dispatcher::handle)
         backgroundScope.launch { session.run() }
         vm.registered.await()
         val start = testScheduler.currentTime
-        val payload = vm.invoke("phone.screen")!!.obj("payload")!!
+        val payload = vm.invoke("phone.screen", params("include_image" to true, "upload" to true))!!.obj("payload")!!
         assertEquals(8_000L, testScheduler.currentTime - start, "the upload wait")
         assertNull(payload["vm_image_path"])
         assertEquals("jpeg-base64", payload.string("format"))
+    }
+
+    @Test
+    fun transportStripsImagesWhenConsentHasEndedBeforeSending() = runTest {
+        val vm = FakeMuseVm(backgroundScope, behaviour = FakeMuseVm.Behaviour(ackRegister = true))
+        val session = GadgetSession(vm.socket, MuseApi.registerParams("gadget-e2e001", "0.1.0"), { _, _ ->
+            LinkResult.ok(buildJsonObject {
+                put("data_base64", JsonPrimitive("AQID"))
+                put("vm_image_path", JsonPrimitive("stored"))
+                put("texts", JsonPrimitive("Photos"))
+            })
+        }, maySendScreenshot = { false })
+        backgroundScope.launch { session.run() }
+        vm.registered.await()
+        val result = vm.invoke("phone.screen")!!.obj("payload")!!
+        assertNull(result["data_base64"])
+        assertNull(result["vm_image_path"])
+        assertEquals("Photos", result.string("texts"))
+        assertEquals("sharing_disabled", result.string("image_unavailable"))
+        assertEquals(false, session.uploadFile("screen.jpg", byteArrayOf(1), "screen.jpg", "image/jpeg") { false })
+        assertTrue(vm.uploads.isEmpty())
     }
 
     @Test

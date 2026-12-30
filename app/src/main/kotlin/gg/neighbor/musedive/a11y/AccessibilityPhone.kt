@@ -24,6 +24,7 @@ import gg.neighbor.musedive.core.command.Screenshot
 import gg.neighbor.musedive.core.command.ScrollPick
 import gg.neighbor.musedive.core.command.TapKind
 import gg.neighbor.musedive.core.command.TextField
+import gg.neighbor.musedive.security.isAutomationLocked
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -48,13 +49,15 @@ class AccessibilityPhone(context: Context) : PhoneActions {
     override fun readiness() = Readiness(
         accessibility = service != null,
         sdkInt = Build.VERSION.SDK_INT,
-        screenshotSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+        screenshotSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
         imeAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
     )
 
     override fun lastEventMs() = service?.lastEventMs ?: 0L
+    override fun isDeviceLocked() = app.isAutomationLocked()
     override fun displaySizeDp(): Point = display.sizeDp()
     override fun activePackage(): String? = service?.rootInActiveWindow?.packageName?.toString()
+    override fun activeWindowId(): Int? = service?.rootInActiveWindow?.windowId
 
     override fun visiblePackages(): Set<String> {
         val s = service ?: return emptySet()
@@ -92,10 +95,13 @@ class AccessibilityPhone(context: Context) : PhoneActions {
     override suspend fun launch(app: LauncherApp): Boolean = AppLauncher(service ?: return false).launch(app)
     override fun homePackages(): Set<String> = launcher.homePackages()
 
-    override suspend fun screenshot(maxSide: Int, quality: Double): Screenshot {
+    override suspend fun screenshot(maxSide: Int, quality: Double, windowId: Int?): Screenshot {
         val s = service ?: return Screenshot.Unavailable("accessibility_off")
+        if (windowId == null || isDeviceLocked() || s.rootInActiveWindow?.windowId != windowId) {
+            return Screenshot.Unavailable("window_changed")
+        }
         val shooter = screenshotter?.takeIf { it.first === s }?.second ?: Screenshotter(s).also { screenshotter = s to it }
-        return shooter.jpeg(maxSide, quality)
+        return shooter.jpeg(windowId, maxSide, quality)
     }
 
     override suspend fun focusedField(): TextField? = service?.let { TextEntry(it).focused() }

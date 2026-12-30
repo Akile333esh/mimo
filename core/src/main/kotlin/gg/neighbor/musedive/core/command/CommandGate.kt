@@ -22,7 +22,11 @@ class CommandGate {
     private var occupied = false
 
     /** Takes a place in line now, before any other wait, so that arrival order holds. */
-    fun reserve(limitMs: Long): Ticket = Ticket(limitMs).also { synchronized(lock) { pending.addLast(it) } }
+    fun reserve(limitMs: Long): Ticket = Ticket(limitMs).also {
+        synchronized(lock) {
+            if (pending.size >= MAX_WAITING) it.expired = true else pending.addLast(it)
+        }
+    }
 
     /** True when it is this ticket's turn; then [leave] must follow. False after the limit or when expired. */
     suspend fun enter(ticket: Ticket): Boolean {
@@ -68,6 +72,8 @@ class CommandGate {
     private fun wakeNext() {
         if (!occupied) pending.firstOrNull()?.wake?.complete(Unit)
     }
+
+    private companion object { const val MAX_WAITING = 32 }
 }
 
 /** How long each command may wait in line (the iPhone's `PhoneCommand.queueLimit`, Android's longest runs). */

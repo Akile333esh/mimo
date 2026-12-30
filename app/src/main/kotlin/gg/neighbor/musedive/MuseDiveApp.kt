@@ -9,12 +9,14 @@ import gg.neighbor.musedive.core.command.CommandTrace
 import gg.neighbor.musedive.core.cue.TalkPhase
 import gg.neighbor.musedive.cue.Notifications
 import gg.neighbor.musedive.link.PairingStore
+import gg.neighbor.musedive.security.ActionApprovals
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Process-wide state shared by the services and the UI (they run in one process). */
 class MuseDiveApp : Application() {
     val prefs by lazy { AppPrefs(this) }
     val pairing by lazy { PairingStore(this) }
+    val approvals by lazy { ActionApprovals(this) }
     val status = AppStatus()
 
     override fun onCreate() {
@@ -46,6 +48,7 @@ class AppStatus {
     val banner = MutableStateFlow<Finish?>(null)
     val appInFront = MutableStateFlow(false)
     val trace = CommandTrace()
+    val screenshotSharing = MutableStateFlow(false)
 }
 
 /** How Muse's work on the phone ended, as the in-app notice shows it. */

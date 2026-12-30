@@ -126,7 +126,7 @@ internal class ActionCommands(
             is AppMatcher.Result.Found -> match.app
             is AppMatcher.Result.NotFound -> return fail(notFound(name, match.closest))
         }
-        if (app.packageName in owner().blockedPackages) return fail(BLOCKED)
+        if (owner().blocksScreen(app.packageName, emptySet())) return fail(BLOCKED)
         val before = results.signature()
         val start = clock.nowMs()
         if (!phone.launch(app) || !waitUntil(OPEN_WAIT_MS) { phone.activePackage() == app.packageName }) {

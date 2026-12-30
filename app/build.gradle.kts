@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(platform(libs.androidx.compose.bom))

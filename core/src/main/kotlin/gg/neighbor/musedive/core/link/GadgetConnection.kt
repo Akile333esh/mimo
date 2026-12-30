@@ -69,6 +69,7 @@ class GadgetConnection(
     private val onRecordChanged: (MusePairingRecord) -> Unit = {},
     private val keys: X25519KeySource = X25519KeySource.Random,
     private val endpoints: (MusePairingRecord) -> MuseEndpoints = MuseEndpoints::of,
+    private val maySendScreenshot: (GadgetSession) -> Boolean = { true },
 ) {
     var record: MusePairingRecord = record
         private set
@@ -145,6 +146,7 @@ class GadgetConnection(
                     onState(LinkState.Connected)
                 },
                 keys = keys,
+                maySendScreenshot = maySendScreenshot,
             )
             session = current
             val outcome = try {

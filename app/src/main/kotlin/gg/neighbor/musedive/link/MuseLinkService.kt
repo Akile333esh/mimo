@@ -23,11 +23,13 @@ import gg.neighbor.musedive.core.command.OwnerPolicy
 import gg.neighbor.musedive.core.command.PhoneDispatcher
 import gg.neighbor.musedive.core.link.DefaultNetwork
 import gg.neighbor.musedive.core.link.GadgetConnection
+import gg.neighbor.musedive.core.link.GadgetSession
 import gg.neighbor.musedive.core.link.GadgetTools
 import gg.neighbor.musedive.core.link.LinkState
 import gg.neighbor.musedive.cue.Notifications
 import gg.neighbor.musedive.cue.WorkNotifier
 import gg.neighbor.musedive.museDive
+import gg.neighbor.musedive.security.isAutomationLocked
 import gg.neighbor.musedive.talk.TalkController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,7 @@ class MuseLinkService : Service() {
     lateinit var talk: TalkController
         private set
     @Volatile private var connection: GadgetConnection? = null
+    @Volatile private var screenshotSession: GadgetSession? = null
     private var linkJob: Job? = null
     private var notificationJob: Job? = null
     private val defaultNetwork = DefaultNetwork()
@@ -78,6 +81,7 @@ class MuseLinkService : Service() {
             upload = ::upload,
             listener = work,
             trace = app.status.trace,
+            approval = app.approvals,
         )
         talk = TalkController(this, scope, { connection?.session }, { connection?.record?.nodeId }, work::replied)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
@@ -85,7 +89,10 @@ class MuseLinkService : Service() {
         scope.launch {
             combine(app.prefs.policy, app.prefs.agreed) { policy, agreed -> policy.paused || !agreed }
                 .distinctUntilChanged()
-                .collect { paused -> if (paused) dispatcher.stopAll() }
+                .collect { paused -> if (paused) {
+                    setScreenshotSharing(false)
+                    dispatcher.stopAll()
+                } }
         }
         scope.launch {
             while (isActive) {
@@ -130,6 +137,7 @@ class MuseLinkService : Service() {
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network) }
         talk.shutdown()
         dispatcher.stopAll()
+        setScreenshotSharing(false)
         scope.cancel()
         app.status.link.value = AppStatus.Link.Off
         getSystemService(NotificationManager::class.java).cancel(Notifications.ID_WORK)
@@ -179,11 +187,13 @@ class MuseLinkService : Service() {
                 onInvoke = dispatcher::handle,
                 onState = ::onLinkState,
                 onRecordChanged = app.pairing::save,
+                maySendScreenshot = ::mayShareScreenshot,
             )
             connection = current
             try {
                 current.run()
             } finally {
+                setScreenshotSharing(false)
                 connection = null
                 dispatcher.museGone()
             }
@@ -200,23 +210,50 @@ class MuseLinkService : Service() {
             is LinkState.Retrying -> AppStatus.Link.Retrying(state.reason)
             else -> AppStatus.Link.Connecting
         }
-        if (state != LinkState.Connected) dispatcher.museGone()
+        if (state != LinkState.Connected) {
+            setScreenshotSharing(false)
+            dispatcher.museGone()
+        }
     }
 
-    /**
-     * What Muse may do now. Without the owner's consent it may do nothing. A release build also treats MuseDive
-     * itself as blocked, so Muse cannot change these settings; debug builds keep their test screen in this package.
-     */
+    /** The assistant cannot operate Mimo's settings, Android permission prompts, or the system UI. */
     private fun ownerPolicy(): OwnerPolicy {
         val policy = app.prefs.policy.value
-        val own = if (BuildConfig.DEBUG) emptySet() else setOf(packageName)
-        return policy.copy(paused = policy.paused || !app.prefs.agreed.value, blockedPackages = policy.blockedPackages + own)
+        return policy.copy(
+            paused = policy.paused || !app.prefs.agreed.value || connection?.session?.isRegistered != true,
+            blockedPackages = policy.blockedPackages + setOf(packageName, "jp.ne.paypay.android.app", "com.android.settings",
+                "com.android.permissioncontroller", "com.google.android.permissioncontroller",
+                "com.android.packageinstaller", "com.google.android.packageinstaller",
+                "com.samsung.android.packageinstaller"),
+            protectedActivePackages = setOf("com.android.systemui"),
+            screenshotSharing = connection?.session?.let(::mayShareScreenshot) == true,
+        )
+    }
+
+    @Synchronized
+    fun setScreenshotSharing(enabled: Boolean) {
+        val previouslyAllowed = screenshotSession != null
+        screenshotSession = connection?.session?.takeIf {
+            enabled && Build.VERSION.SDK_INT >= 34 && it.isRegistered &&
+                app.status.link.value == AppStatus.Link.Ready && !app.prefs.policy.value.paused && app.prefs.agreed.value
+        }
+        app.status.screenshotSharing.value = screenshotSession != null
+        if (previouslyAllowed && screenshotSession == null) dispatcher.stopAll()
+    }
+
+    private fun mayShareScreenshot(session: GadgetSession): Boolean {
+        return screenshotSession === session && connection?.session === session && session.isRegistered &&
+            !app.prefs.policy.value.paused && app.prefs.agreed.value &&
+            !isAutomationLocked()
     }
 
     private suspend fun upload(jpeg: ByteArray): String? {
         val session = connection?.session ?: return null
         val path = GadgetTools.SCREEN_UPLOAD_PATH
-        return if (session.uploadFile(path, jpeg, path.substringAfterLast('/'), "image/jpeg")) path else null
+        if (!mayShareScreenshot(session)) return null
+        return if (session.uploadFile(path, jpeg, path.substringAfterLast('/'), "image/jpeg") {
+                mayShareScreenshot(session)
+            }) path else null
     }
 
     /**

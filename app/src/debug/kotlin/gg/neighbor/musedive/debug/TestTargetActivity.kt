@@ -7,6 +7,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -58,6 +59,7 @@ class TestTargetActivity : Activity() {
         password = EditText(this).apply {
             hint = "Password"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            visibility = View.GONE
         }
         column.addView(password)
         column.addView(CheckBox(this).apply { text = "Remember me" })

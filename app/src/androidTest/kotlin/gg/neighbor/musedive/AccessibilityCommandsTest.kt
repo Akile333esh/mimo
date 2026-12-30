@@ -7,6 +7,7 @@ import android.app.UiAutomation
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,6 +15,8 @@ import gg.neighbor.musedive.a11y.AccessibilityPhone
 import gg.neighbor.musedive.a11y.AndroidClock
 import gg.neighbor.musedive.a11y.PilotAccessibilityService
 import gg.neighbor.musedive.core.command.PhoneDispatcher
+import gg.neighbor.musedive.core.command.ActionApproval
+import gg.neighbor.musedive.core.command.OwnerPolicy
 import gg.neighbor.musedive.debug.TestTargetActivity
 import gg.neighbor.musedive.ui.MainActivity
 import kotlinx.coroutines.runBlocking
@@ -41,7 +44,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AccessibilityCommandsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val dispatcher = PhoneDispatcher(AccessibilityPhone(context), AndroidClock)
+    private val dispatcher = PhoneDispatcher(AccessibilityPhone(context), AndroidClock,
+        owner = { OwnerPolicy(screenshotSharing = true) }, approval = ActionApproval { true })
     private lateinit var scenario: ActivityScenario<TestTargetActivity>
 
     @Before
@@ -57,6 +61,7 @@ class AccessibilityCommandsTest {
 
     @Test
     fun readsTextsWithBoundsHintsAndHidesPasswords() {
+        showPassword()
         val payload = call("phone.screen", "include_image" to false, "upload" to false).payload()
         val texts = payload["texts"]!!.jsonArray.map { it.jsonObject }
         val button = texts.first { it.str("text").equals("Press me", ignoreCase = true) }
@@ -92,11 +97,13 @@ class AccessibilityCommandsTest {
     }
 
     @Test
-    fun typesIntoPasswordFieldsWithoutEverReadingThem() {
+    fun refusesToTypeIntoPasswordFieldsAndRedactsThem() {
+        showPassword()
         val result = call("phone.type", "label" to "[password field]", "text" to "hunter2")
-        assertTrue(result.toString(), result.ok())
-        scenario.onActivity { assertEquals("hunter2", it.password.text.toString()) }
-        assertFalse(call("phone.screen", "include_image" to false).toString().contains("hunter2"))
+        assertFalse(result.ok())
+        scenario.onActivity { assertEquals("original test password", it.password.text.toString()) }
+        assertFalse(call("phone.screen").toString().contains("original test password"))
+        assertFalse(call("phone.screen", "include_image" to true).payload().containsKey("data_base64"))
     }
 
     @Test
@@ -106,8 +113,8 @@ class AccessibilityCommandsTest {
         val plan = call("phone.run", "plan" to "ADVPILOT 1\nTAP Press me\nSEE Pressed 1\nEND")
         assertTrue(plan.toString(), plan.ok())
         assertEquals("verified", plan.payload().str("outcome"))
-        val shot = call("phone.screen", "upload" to false).payload()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val shot = call("phone.screen", "include_image" to true).payload()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             assertEquals("jpeg-base64", shot.str("format"))
             assertTrue(shot.str("data_base64")!!.length > 1000)
         }
@@ -119,7 +126,7 @@ class AccessibilityCommandsTest {
         val home = call("phone.home")
         assertTrue(home.toString(), home.ok())
         assertEquals("verified", home.payload().str("outcome"))
-        val open = call("phone.open", "name" to "MuseDive")
+        val open = call("phone.open", "name" to context.packageName)
         assertTrue(open.toString(), open.ok())
         assertEquals(context.packageName, open.payload().str("package"))
     }
@@ -135,6 +142,14 @@ class AccessibilityCommandsTest {
         var n = 0
         scenario.onActivity { n = it.presses }
         return n
+    }
+
+    private fun showPassword() {
+        scenario.onActivity {
+            it.password.visibility = View.VISIBLE
+            it.password.setText("original test password")
+        }
+        waitFor("the redacted password field") { "[password field]" in texts() }
     }
 
     private fun call(command: String, vararg params: Pair<String, Any>): JsonObject = runBlocking {

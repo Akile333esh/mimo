@@ -40,6 +40,8 @@ data class ScreenSnapshot(
     val packageName: String? = null,
     val keyboardVisible: Boolean = false,
     val visiblePackages: Set<String> = setOfNotNull(packageName),
+    val sensitive: Boolean = false,
+    val windowId: Int? = null,
 )
 
 /** Turns the reader's raw nodes into the `texts` Muse gets: the iPhone's `{text, x, y, w, h}` shape and order. */
@@ -61,7 +63,7 @@ object ScreenItems {
     fun toJson(items: List<ScreenItem>): JsonArray = JsonArray(items.map(::entry))
 
     fun entry(item: ScreenItem): JsonObject = buildJsonObject {
-        put("text", JsonPrimitive(item.text))
+        put("text", JsonPrimitive(if (item.password) PASSWORD_TEXT else item.text))
         put("x", JsonPrimitive(item.centerX.roundToInt()))
         put("y", JsonPrimitive(item.centerY.roundToInt()))
         put("w", JsonPrimitive(item.width.roundToInt()))

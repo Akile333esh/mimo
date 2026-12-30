@@ -22,17 +22,17 @@ object GadgetTools {
         " Waits for the screen to settle. Returns screen texts, settled and, when known, screen_changed."
 
     val commands: JsonObject = buildJsonObject {
-        tool("camera.capture", "Get a JPEG of the screen for icons or images, without reading texts. Needs Android 11 or later.", 30000,
+        tool("camera.capture", "Get a JPEG of the active app window. Requires the owner's screenshot sharing opt-in and Android 14 or later.", 30000,
             optional = { param("quality", "number", "JPEG quality 0.3-0.85 (default 0.65).") })
         tool("phone.screen",
             "Read the screen size in dp and its texts from the accessibility tree: x, y is each text's centre to tap, w, h its size; " +
-                "entries may add editable, focused, checked, selected, hint or password. Use include_image=false, upload=false for text. " +
-                "Only request a JPEG for icons or images.", 30000,
+                "entries may add editable, focused, checked, selected, hint or password. Returns text by default. " +
+                "An image requires explicit flags, Android 14 or later, and the owner's session opt-in.", 30000,
             optional = {
-                param("include_image", "boolean", "Include jpeg-base64 in payload (default true). Android 11 or later; otherwise image_unavailable says why.")
-                param("upload", "boolean", "Also upload JPEG to $SCREEN_UPLOAD_PATH (default true).")
+                param("include_image", "boolean", "Request jpeg-base64 in payload (default false).")
+                param("upload", "boolean", "Request upload to $SCREEN_UPLOAD_PATH (default false).")
             })
-        tool("phone.tap", "Tap a point (x, y) in dp or an exact or partial screen text label.$RESULT", 45000,
+        tool("phone.tap", "With one-time owner approval, tap a point (x, y) in dp or a screen text label.$RESULT", 60000,
             optional = {
                 param("x", "number", "Horizontal coordinate in dp (0..width, e.g. 0..411).")
                 param("y", "number", "Vertical coordinate in dp (0..height, e.g. 0..914).")
@@ -47,7 +47,7 @@ object GadgetTools {
                 "press Enter in one call. Japanese, emoji and newlines go in one step. Returns method, committed (true when the field " +
                 "reads back the text), tapped_x and tapped_y when tapped, and enter_sent when Enter was asked. Failures include " +
                 "payload.stage (focus, insert, verify or enter). If committed is false, check the field before retrying; if Enter " +
-                "failed after committed=true, do not type the text again.$RESULT", 60000,
+                "failed after committed=true, do not type the text again. Requires one-time owner approval.$RESULT", 65000,
             required = { param("text", "string", "Exact UTF-8 text to enter (supports Japanese, Kanji, English, spaces, emoji, newlines).") },
             optional = {
                 param("x", "number", "Field x in dp, paired with y.")
@@ -61,9 +61,9 @@ object GadgetTools {
                     "auto (default) tries set_text, then paste, then ime until the text is verified. Explicit options are set_text, " +
                         "paste and ime (Android 13 or later). iPhone names map: keyboard_ext to set_text, clipboard_hop to paste, hid and romaji to ime.")
             })
-        tool("phone.key", "Press a key or shortcut (e.g. enter, backspace, back, home, recents, notifications, ctrl+a, ctrl+v).$RESULT", 15000,
+        tool("phone.key", "Press a key or shortcut. Keys other than Home and Back require one-time owner approval. The screenshot shortcut is disabled.$RESULT", 60000,
             required = { param("key", "string", "Key name or modifier combo joined by +.") })
-        tool("phone.swipe", "Swipe by direction or from (from_x, from_y) to (to_x, to_y) in dp.$RESULT", 30000,
+        tool("phone.swipe", "With one-time owner approval, swipe in a direction or between points in dp.$RESULT", 60000,
             optional = {
                 param("direction", "string", "Scroll/swipe direction: down, up, left, right.")
                 param("from_x", "number", "Start x in dp.")
@@ -83,7 +83,7 @@ object GadgetTools {
         tool("phone.run",
             "Start with ADVPILOT 1, then up to 16 steps, then END. Separate by newlines or semicolons. HOME, OPEN name, TAP exact " +
                 "text label only, SEE label, BACK, SCROLL UP or DOWN, WAIT 0.2-5, TYPE text, ENTER. Use | for alternate names or " +
-                "labels. Verify the last action with SEE. Returns final screen texts and settled.", 120000,
+                "labels. TAP, SCROLL, TYPE and ENTER each require owner approval. Verify the last action with SEE. Returns final screen texts and settled.", 120000,
             required = { param("plan", "string", "ADVPILOT 1 plan text.") })
         tool("device.health",
             "Report Android MuseDive status: the accessibility service, screenshots, input method access, the Muse link and the screen size in dp.", 15000)

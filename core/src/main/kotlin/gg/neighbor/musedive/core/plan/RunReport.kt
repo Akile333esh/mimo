@@ -14,7 +14,7 @@ data class RunReport(
 
     /** The iPhone's reason codes; `pointerNotConfirmed`, `captureLost` and `searchNotOpened` never occur on Android. */
     enum class Reason(val wire: String) {
-        OK("ok"), POLICY("policy"), CANCELLED("cancelled"), DEADLINE("deadline"), INPUT_FAILED("inputFailed"),
+        OK("ok"), POLICY("policy"), APPROVAL("approval"), CANCELLED("cancelled"), DEADLINE("deadline"), INPUT_FAILED("inputFailed"),
         HOME_NOT_REACHED("homeNotReached"), APP_NOT_FOUND("appNotFound"), APP_NOT_OPENED("appNotOpened"),
         LABEL_NOT_FOUND("labelNotFound"), LABEL_AMBIGUOUS("labelAmbiguous"), NOT_SEEN("notSeen"),
         NO_EFFECT("noEffect"), NOTHING_CHECKED("nothingChecked"),
@@ -33,6 +33,7 @@ data class RunReport(
                     "Look with phone.screen before running any of them again."
             reason == Reason.POLICY ->
                 "plan stopped (policy)$at: the owner paused MuseDive or blocked an app on screen. Do not retry unless asked."
+            reason == Reason.APPROVAL -> "plan stopped (approval)$at. Do not retry unless asked."
             reason == Reason.CANCELLED && stoppedByOwner ->
                 "plan not verified (cancelled: stopped by the owner)$at. Do not run it again unless asked."
             else -> "plan not verified (${reason.wire})$at. The screen may have changed anyway: look with phone.screen before retrying."

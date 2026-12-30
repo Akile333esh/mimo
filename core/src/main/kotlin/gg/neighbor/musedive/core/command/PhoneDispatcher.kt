@@ -7,12 +7,15 @@ import gg.neighbor.musedive.core.command.ActionResults.Companion.fail
 import gg.neighbor.musedive.core.link.GadgetTools
 import gg.neighbor.musedive.core.plan.PlanExecutor
 import gg.neighbor.musedive.core.plan.PlanText
+import gg.neighbor.musedive.core.plan.PilotPlan
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -32,48 +35,65 @@ interface CommandListener {
  * order, and answers with the iPhone's result shapes. `device.guide` is answered by the session itself.
  */
 class PhoneDispatcher(
-    private val phone: PhoneActions,
+    phone: PhoneActions,
     private val clock: Clock,
     private val owner: () -> OwnerPolicy = { OwnerPolicy() },
     museConnected: () -> Boolean = { true },
     upload: suspend (ByteArray) -> String? = { null },
     private val listener: CommandListener = CommandListener.None,
     val trace: CommandTrace = CommandTrace(),
+    approval: ActionApproval = ActionApproval.Deny,
 ) {
     private val gate = CommandGate()
-    private val results = ActionResults(phone, clock, owner)
-    private val actions = ActionCommands(phone, clock, results, owner)
-    private val typing = TypeCommand(phone, clock, results, actions)
-    private val screens = ScreenCommands(phone, results, owner, museConnected, upload)
-    @Volatile private var running: Deferred<JsonObject>? = null
-    @Volatile private var stopping = false
+    private val device = GuardedPhone(phone, owner)
+    private val security = SecurityGateway(phone, clock, owner, approval)
+    private val results = ActionResults(device, clock, owner)
+    private val actions = ActionCommands(device, clock, results, owner)
+    private val typing = TypeCommand(device, clock, results, actions)
+    private val screens = ScreenCommands(device, results, owner, museConnected, upload)
+    private val lifecycle = Any()
+    private var running: Deferred<JsonObject>? = null
+    private var generation = 0L
 
     suspend fun handle(command: String, params: JsonObject): JsonObject {
+        security.validate(command, params)?.let { return fail(it) }
         if (command == "device.health") return screens.health()
-        if (command !in GadgetTools.names) return fail("unknown command: $command")
         val arrived = clock.nowMs()
-        val ticket = gate.reserve(CommandLimits.queueLimitMs(GadgetTools.timeoutSeconds(command), command))
+        val timeout = GadgetTools.timeoutSeconds(command)
+        val (ticket, acceptedGeneration) = synchronized(lifecycle) {
+            gate.reserve(CommandLimits.queueLimitMs(timeout, command)) to generation
+        }
         listener.started(command)
         if (!gate.enter(ticket)) {
             return done(command, arrived, fail("another phone action is still running (queue timeout)"))
         }
         val result = try {
-            notAllowed(command) ?: stoppable { perform(command, Params(params), arrived) }
+            stoppable(acceptedGeneration) {
+                val p = Params(params)
+                val remaining = (timeout?.times(1000)?.toLong() ?: 30_000) - (clock.nowMs() - arrived)
+                withTimeoutOrNull(remaining) {
+                    val refusal = security.blocked(command) ?: if (security.requiresApproval(command, p)) {
+                        security.authorize(command, params.toString(), device::restrictTo)
+                    } else null
+                    if (refusal != null) fail(refusal) else perform(command, p, arrived)
+                } ?: fail("command expired")
+            }
         } finally {
+            device.clearApproval()
             gate.leave()
         }
         return done(command, arrived, result)
     }
 
     /** The owner pressed Stop: the running command ends and the waiting ones are dropped. */
-    fun stopAll() {
-        stopping = true
+    fun stopAll(): Unit = synchronized(lifecycle) {
+        generation++
         gate.expireAll()
         running?.cancel()
     }
 
     /** Muse went away: what waits in line would run for no one. */
-    fun museGone() = gate.expireAll()
+    fun museGone() = stopAll()
 
     private fun done(command: String, arrived: Long, result: JsonObject): JsonObject {
         val ok = result["ok"]?.jsonPrimitive?.boolean == true
@@ -83,27 +103,18 @@ class PhoneDispatcher(
         return result
     }
 
-    private fun notAllowed(command: String): JsonObject? {
-        if (!phone.readiness().accessibility) return fail(NOT_READY)
-        val policy = owner()
-        if (policy.paused) return fail("paused by the owner")
-        // Leaving a blocked app is allowed; its screen is still never read (ActionResults.readable).
-        val leaves = command == "phone.home" || command == "phone.back" || command == "phone.open"
-        if (!leaves && policy.blocksAny(phone.visiblePackages())) return fail(ActionCommands.BLOCKED)
-        return null
-    }
-
-    private suspend fun stoppable(work: suspend () -> JsonObject): JsonObject = coroutineScope {
-        stopping = false
-        val job = async { work() }
-        running = job
+    private suspend fun stoppable(acceptedGeneration: Long, work: suspend () -> JsonObject): JsonObject = coroutineScope {
+        val job = synchronized(lifecycle) {
+            if (acceptedGeneration != generation) null
+            else async(start = CoroutineStart.LAZY) { work() }.also { running = it }
+        } ?: return@coroutineScope fail("stopped by the owner")
         try {
             job.await()
         } catch (e: CancellationException) {
-            if (!currentCoroutineContext().isActive || !stopping) throw e
+            if (!currentCoroutineContext().isActive || synchronized(lifecycle) { acceptedGeneration == generation }) throw e
             fail("stopped by the owner")
         } finally {
-            running = null
+            synchronized(lifecycle) { running = null }
         }
     }
 
@@ -130,7 +141,9 @@ class PhoneDispatcher(
         }
         val limit = CommandLimits.planLimitMs(GadgetTools.timeoutSeconds("phone.run") ?: 120.0, clock.nowMs() - arrived)
         val start = clock.nowMs()
-        val executor = PlanExecutor(phone, clock, owner)
+        val executor = PlanExecutor(device, clock, owner, approveStep = { step ->
+            security.authorize("phone.run step", PlanText.render(PilotPlan(listOf(step))), device::restrictTo) == null
+        })
         val report = try {
             executor.run(plan, start + limit)
         } catch (e: CancellationException) {

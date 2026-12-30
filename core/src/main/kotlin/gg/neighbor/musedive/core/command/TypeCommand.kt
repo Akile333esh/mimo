@@ -42,6 +42,7 @@ internal class TypeCommand(
         }
         val field = typer.focused()
             ?: return fail("no text field has focus: tap the field first (give x,y or label)", fields + ("stage" to JsonPrimitive("focus")))
+        if (field.password) return fail("credential screen blocked")
 
         val outcome = typer.type(field, text, methods, p.flag("clear") == true)
         fields["method"] = JsonPrimitive(outcome.method?.wire ?: methods.first().wire)
@@ -49,11 +50,7 @@ internal class TypeCommand(
         fields["committed"] = JsonPrimitive(outcome.committed)
         if (!outcome.committed) {
             fields["stage"] = JsonPrimitive(outcome.stage ?: "insert")
-            val error = if (outcome.maskedPassword) {
-                "type failed (insert): this password field already has text that cannot be read; retype the whole password with clear=true"
-            } else {
-                "type failed (${outcome.stage}). Check the field before retrying."
-            }
+            val error = "type failed (${outcome.stage}). Check the field before retrying."
             return results.finish(start, before, fields, error = error)
         }
         if (p.flag("enter") == true) {

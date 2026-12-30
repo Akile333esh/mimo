@@ -1,0 +1,10 @@
+<resources>
+    <string name="security_approval_channel">Action approvals</string>
+    <string name="security_review_title">Review Muse action</string>
+    <string name="security_review_notice">Open Mimo to approve or deny the request.</string>
+    <string name="security_approval_details">Muse requests %1$s in %2$s.\n\n%3$s</string>
+    <string name="security_approve">Approve once</string>
+    <string name="security_deny">Deny</string>
+    <string name="security_screenshot_sharing">Share screenshots with Muse</string>
+    <string name="security_screenshot_warning">Allows Muse to receive images of the active app on Android 14 or later. Images may contain private information and may be uploaded to your Muse VM. Sharing turns off when this connection ends.</string>
+</resources>

@@ -53,7 +53,8 @@ class LinkCommandsTest {
         lateinit var connection: GadgetConnection
         val dispatcher = PhoneDispatcher(phoneOf(phone), phone.clock, policy,
             museConnected = { connection.session?.isRegistered == true },
-            upload = { jpeg -> connection.session?.let { if (it.uploadFile(GadgetTools.SCREEN_UPLOAD_PATH, jpeg, "android-screen.jpg", "image/jpeg")) GadgetTools.SCREEN_UPLOAD_PATH else null } })
+            upload = { jpeg -> connection.session?.let { if (it.uploadFile(GadgetTools.SCREEN_UPLOAD_PATH, jpeg, "android-screen.jpg", "image/jpeg")) GadgetTools.SCREEN_UPLOAD_PATH else null } },
+            approval = gg.neighbor.musedive.core.command.ActionApproval { true })
         connection = GadgetConnection(muse.record(), muse.http, muse.sockets, "0.1.0", onInvoke = dispatcher::handle,
             onState = { if (it != LinkState.Connected) dispatcher.museGone() })
         backgroundScope.launch { connection.run() }

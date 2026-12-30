@@ -6,6 +6,7 @@ package gg.neighbor.musedive.core.command
 import kotlin.test.Test
 import gg.neighbor.musedive.core.link.LinkResult
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
@@ -22,7 +23,8 @@ class PhoneDispatcherTest {
     private val clock = FakeClock()
     private val phone = FakePhone(clock)
     private var policy = OwnerPolicy()
-    private val dispatcher = PhoneDispatcher(phone, clock, owner = { policy }, upload = { "gadget-data/android-screen.jpg" })
+    private val dispatcher = PhoneDispatcher(phone, clock, owner = { policy }, upload = { "gadget-data/android-screen.jpg" },
+        approval = ActionApproval { true })
 
     private fun params(vararg pairs: Pair<String, Any>) = JsonObject(pairs.associate { (k, v) ->
         k to when (v) {
@@ -117,21 +119,23 @@ class PhoneDispatcherTest {
 
     @Test
     fun screenReturnsTextsImageAndUploadPath() = runTest {
+        policy = OwnerPolicy(screenshotSharing = true)
         phone.show("Hello" to (100.0 to 100.0))
-        val p = dispatcher.handle("phone.screen", JsonObject(emptyMap())).payload()
+        val p = dispatcher.handle("phone.screen", params("include_image" to true, "upload" to true)).payload()
         assertEquals(411, p["width"]!!.jsonPrimitive.int)
         assertEquals("jpeg-base64", p["format"]!!.jsonPrimitive.content)
         assertEquals("AQID", p["data_base64"]!!.jsonPrimitive.content)
         assertEquals("gadget-data/android-screen.jpg", p["vm_image_path"]!!.jsonPrimitive.content)
         phone.shot = Screenshot.Unavailable("api_level")
-        val textOnly = dispatcher.handle("phone.screen", JsonObject(emptyMap())).payload()
+        val textOnly = dispatcher.handle("phone.screen", params("include_image" to true)).payload()
         assertEquals("api_level", textOnly["image_unavailable"]!!.jsonPrimitive.content)
         assertEquals(1, textOnly["texts"]!!.jsonArray.size)
     }
 
     @Test
     fun screenUploadsWithoutTheInlineImageLikeTheIphone() = runTest {
-        val p = dispatcher.handle("phone.screen", params("include_image" to false)).payload()
+        policy = OwnerPolicy(screenshotSharing = true)
+        val p = dispatcher.handle("phone.screen", params("upload" to true)).payload()
         assertEquals("gadget-data/android-screen.jpg", p["vm_image_path"]!!.jsonPrimitive.content)
         assertNull(p["data_base64"])
         assertNull(p["format"])
@@ -139,13 +143,14 @@ class PhoneDispatcherTest {
         val bare = dispatcher.handle("phone.screen", params("include_image" to false, "upload" to false)).payload()
         assertNull(bare["vm_image_path"])
         assertTrue(phone.shotsAsked.isEmpty(), "no screenshot is taken when nothing needs it")
-        val inline = dispatcher.handle("phone.screen", params("upload" to false)).payload()
+        val inline = dispatcher.handle("phone.screen", params("include_image" to true)).payload()
         assertNull(inline["vm_image_path"])
         assertEquals("AQID", inline["data_base64"]!!.jsonPrimitive.content)
     }
 
     @Test
     fun aLargeCaptureShrinksUntilItFitsTheControlBudget() = runTest {
+        policy = OwnerPolicy(screenshotSharing = true)
         // A busy photo screen: about 1.2 bytes per pixel at full quality.
         phone.shooter = { side, quality -> Screenshot.Jpeg(ByteArray((side * side / 2 * 1.2 * quality).toInt()), side / 2, side) }
         val r = dispatcher.handle("camera.capture", params("quality" to 0.85))
@@ -185,18 +190,16 @@ class PhoneDispatcherTest {
     fun aFilledPasswordFieldIsNeverRewrittenFromItsMask() = runTest {
         phone.field = TextField("••••", 4, 4, password = true)
         val pasted = dispatcher.handle("phone.type", params("text" to "x"))
-        assertTrue(pasted.ok(), pasted.toString())
-        assertEquals("paste", pasted.payload()["method"]!!.jsonPrimitive.content)
+        assertFalse(pasted.ok(), pasted.toString())
 
         phone.field = TextField("••••", 4, 4, password = true)
         phone.pasteWorks = false
         val refused = dispatcher.handle("phone.type", params("text" to "x", "method" to "set_text"))
-        assertTrue(refused.error()!!.contains("clear=true"), refused.toString())
+        assertEquals("credential screen blocked", refused.error())
         assertEquals("••••", phone.field!!.text)
 
         val cleared = dispatcher.handle("phone.type", params("text" to "secret", "clear" to true))
-        assertTrue(cleared.ok(), cleared.toString())
-        assertEquals("set_text", cleared.payload()["method"]!!.jsonPrimitive.content)
+        assertFalse(cleared.ok(), cleared.toString())
         assertEquals(false, TextInsert.canRewrite(TextField("••", 2, 2, password = true)))
         assertEquals(true, TextInsert.canRewrite(TextField("", -1, -1, password = true)))
     }
