@@ -28,13 +28,13 @@ class WatchLockService : WearableListenerService() {
         return Wearable.getCapabilityClient(this)
             .getCapability(WatchLockProtocol.WATCH, CapabilityClient.FILTER_REACHABLE)
             .continueWith(Dispatchers.IO.asExecutor()) { task ->
-                val nearby = task.isSuccessful && task.result.nodes.any { it.id == nodeId && it.isNearby }
-                if (!nearby) Reply.UNCONFIRMED.bytes()
-                else handleNearby(authorization, nodeId, path, request)
+                val reachable = task.isSuccessful && task.result.nodes.any { it.id == nodeId }
+                if (!reachable) Reply.UNCONFIRMED.bytes()
+                else handleAuthorized(authorization, nodeId, path, request)
             }
     }
 
-    private fun handleNearby(
+    private fun handleAuthorized(
         authorization: WatchAuthorization,
         nodeId: String,
         path: String,

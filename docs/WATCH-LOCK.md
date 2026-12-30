@@ -1,6 +1,6 @@
 # Mimo watch controls
 
-The Wear OS app offers **Lock phone** and **Check status**. Open **Watch controls** from the phone app's welcome screen or Details page. This setup is independent of Muse pairing and accessibility access.
+The Wear OS app offers **Lock phone** and **Check status**. Open **Watch controls** from the phone app's welcome screen or Details page. This setup is independent of Muse pairing and accessibility access. After nearby enrollment, Wear OS can send commands directly over Bluetooth or relay them over Wi-Fi or LTE when the paired devices are reachable.
 
 ## Build and install
 
@@ -23,13 +23,15 @@ Keep the devices paired and nearby. Open Mimo on both and check that the watch a
 5. Unlock the phone normally and tap **Check status** on the watch. Expect **Phone unlocked**.
 6. On the phone, select **Revoke approved watch**. Verify that the watch again asks for approval, including when the watch requests a lock. **Disable device lock** removes the device-admin grant.
 
+For a remote test, keep the phone online and disconnect Bluetooth between the devices. Confirm the watch is online over Wi-Fi or LTE and that remote connection is available. In Mimo, check status before locking and again after locking. On Samsung Galaxy Wearable, the remote connection setting is under **Watch settings → Advanced features**. LTE requires active watch service. If the phone is unreachable, Mimo reports a connection failure and does not queue the lock for later.
+
 ## Authorization
 
-Google Play services authenticates Data Layer traffic against the APK's application ID and signing identity. The phone additionally checks that the sender is the explicitly approved node and is reachable nearby. Approval is revocable on the phone. Lock requests use an eight-second, single-use challenge bound to the approved node. A restart or revocation invalidates outstanding challenges. The watch issues a lock request only from its lock button.
+Google Play services authenticates Data Layer traffic against the APK's application ID and signing identity. Initial approval takes place nearby. The phone then checks that the sender is the explicitly approved node and is reachable on the Data Layer network. Approval is revocable on the phone. Lock requests use a 12-second, single-use challenge bound to the approved node. A restart or revocation invalidates outstanding challenges. The watch issues a lock request only from its lock button.
 
 The phone calls Android's `DevicePolicyManager.lockNow()` under the force-lock grant. It requires a configured screen credential and verifies the postcondition with `KeyguardManager.isDeviceLocked`. A missing response is reported as unconfirmed or a connection error. **Check status** requests a fresh reading.
 
-References: [Data Layer security](https://developer.android.com/training/wearables/data/overview) and [Android device lock API](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#lockNow()).
+References: [Data Layer security and transports](https://developer.android.com/training/wearables/data/overview), [Samsung remote connection](https://www.samsung.com/us/support/answer/ANS10002854/), and [Android device lock API](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#lockNow()).
 
 ## Verification record
 
@@ -37,3 +39,4 @@ References: [Data Layer security](https://developer.android.com/training/wearabl
 - All 241 host tests passed, including tests for unapproved requests, invalid payloads, wrong-node challenges, expiry, replay and revocation.
 - Installed and launched on the Galaxy S24 FE (Android 17, One UI 9) and Galaxy Watch 7 (Android 16, API 36). Before approval, the watch displayed the approval requirement.
 - The Galaxy S24 FE was unlocked before the user tapped **Lock phone** on the watch. Android's trust service independently reported the owner state changing from `deviceLocked=0` to `deviceLocked=1`. The user observed the phone lock and confirmed the watch displayed **Phone locked**. Wireless ADB was unavailable for direct watch UI readback during the lock test.
+- For the network relay update, installed both debug APKs and ran a second test with the Galaxy Watch 7 connected to Wi-Fi and its Bluetooth disabled. **Check status** returned **Phone unlocked**. After the user tapped **Lock phone**, Android independently reported `deviceLocked=1` and the watch displayed **Phone locked**. LTE-only testing remains pending.

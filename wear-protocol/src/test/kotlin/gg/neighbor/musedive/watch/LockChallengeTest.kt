@@ -23,7 +23,7 @@ class LockChallengeTest {
     @Test
     fun rejectsExpiredAndReplacedChallenges() {
         val expired = challenge.issue("watch")
-        elapsed += 8_000
+        elapsed += WatchLockProtocol.CHALLENGE_TTL_MS
         assertFalse(challenge.consume("watch", expired))
         val replaced = challenge.issue("watch")
         val current = challenge.issue("watch")

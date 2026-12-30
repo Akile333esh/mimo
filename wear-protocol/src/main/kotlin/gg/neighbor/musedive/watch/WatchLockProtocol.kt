@@ -11,6 +11,7 @@ object WatchLockProtocol {
     const val PREPARE = PREFIX + "prepare"
     const val LOCK = PREFIX + "commit"
     const val CHALLENGE_BYTES = 36
+    const val CHALLENGE_TTL_MS = 12_000L
 
     enum class Reply {
         LOCKED, UNLOCKED, UNAPPROVED, ADMIN_REQUIRED, CREDENTIAL_REQUIRED, UNCONFIRMED;
@@ -32,7 +33,7 @@ class LockChallenge(private val elapsedMillis: () -> Long) {
     @Synchronized
     fun issue(nodeId: String): ByteArray {
         val token = UUID.randomUUID().toString().encodeToByteArray()
-        pending = Pending(nodeId, token, elapsedMillis() + 8_000)
+        pending = Pending(nodeId, token, elapsedMillis() + WatchLockProtocol.CHALLENGE_TTL_MS)
         return token.copyOf()
     }
 

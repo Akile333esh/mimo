@@ -57,7 +57,7 @@ class WatchActivity : ComponentActivity() {
             busy = true
             status = R.string.connecting
             try {
-                status = withTimeoutOrNull(12_000) { contactPhone(lock) } ?: R.string.connection_lost
+                status = withTimeoutOrNull(22_000) { contactPhone(lock) } ?: R.string.connection_lost
             } catch (_: ApiException) {
                 status = R.string.connection_lost
             } finally {
@@ -87,7 +87,7 @@ class WatchActivity : ComponentActivity() {
     private suspend fun contactPhone(lock: Boolean): Int {
         val reachable = Wearable.getCapabilityClient(this)
             .getCapability(WatchLockProtocol.PHONE, CapabilityClient.FILTER_REACHABLE).await()
-        val phone = reachable.nodes.singleOrNull { it.isNearby } ?: return R.string.phone_unavailable
+        val phone = reachable.nodes.singleOrNull() ?: return R.string.phone_unavailable
         val messages = Wearable.getMessageClient(this)
         val firstPath = if (lock) WatchLockProtocol.PREPARE else WatchLockProtocol.STATUS
         val first = messages.sendRequest(phone.id, firstPath, byteArrayOf()).await()

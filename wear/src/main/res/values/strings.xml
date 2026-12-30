@@ -9,6 +9,6 @@
     <string name="phone_setup">Enable device lock in Mimo on your phone.</string>
     <string name="phone_credential">Set a screen lock on your phone.</string>
     <string name="lock_unconfirmed">Lock unconfirmed. Check status.</string>
-    <string name="phone_unavailable">No single nearby Mimo phone found.</string>
+    <string name="phone_unavailable">No single reachable Mimo phone found.</string>
     <string name="connection_lost">Connection failed. Check status before retrying.</string>
 </resources>

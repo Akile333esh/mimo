@@ -3,7 +3,7 @@
         <item>mimo_lock_phone_v1</item>
     </string-array>
     <string name="watch_setup_title">Watch controls</string>
-    <string name="watch_setup_intro">Approve your nearby Mimo watch to let it lock this phone and check its lock status. Device admin grants Mimo the force-lock policy. A phone PIN, pattern, or password may be required after locking.</string>
+    <string name="watch_setup_intro">Approve your nearby Mimo watch to let it lock this phone and check its lock status. Once approved, it can use Bluetooth or the Wear OS network relay over Wi-Fi or LTE. Android may ask for your phone PIN, pattern, or password after locking.</string>
     <string name="watch_admin_enable">Enable device lock</string>
     <string name="watch_admin_disable">Disable device lock</string>
     <string name="watch_admin_explanation">Mimo uses this policy to lock the phone when your approved watch requests it.</string>
