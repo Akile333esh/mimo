@@ -1,4 +1,8 @@
-# MuseDive for Android
+# Mimo
+
+Mimo is an Android and Wear OS assistant in development, based on [MuseDive for Android](https://github.com/notef-neighbor/musedive-android). See the [Mimo development baseline](docs/MIMO-BASELINE.md) for build and device verification.
+
+## Upstream MuseDive documentation
 
 [日本語](README.ja.md)
 
