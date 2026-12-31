@@ -25,4 +25,6 @@ Every phone action passes through the same policy and approval checks as the Mus
 
 The Windows Java 21 build passed 262 host tests, including adapter tests for both cloud destinations and the bounded device-tool loop. On the Galaxy S24 FE, Mimo sent a synthetic text prompt over USB to an Ollama-compatible loopback fixture and displayed its response. The fixture test used no API key or cloud call. A live Ollama model and live cloud accounts were outside this run.
 
+In the Windows setup follow-up, Ollama served the downloaded `qwen3:4b` model at the local endpoint. The model download was 2.5 GB. Ollama reported 3.2 GB loaded, CPU inference and a 4,096-token context. A live Chat Completions request returned `phone_open({"name":"Calculator"})`. In a separately authorized phone test, MIMO reached the local Ollama server over USB. Ollama recorded HTTP 500 and stopped the runner request before Calculator was observed in the foreground. The reason for the request ending and a successful physical tool run remain open.
+
 References: [Ollama API compatibility](https://docs.ollama.com/api/openai-compatibility), [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), and [Gemini API compatibility](https://ai.google.dev/gemini-api/docs/openai).
