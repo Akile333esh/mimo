@@ -2,6 +2,8 @@
 
 Mimo is an Android and Wear OS assistant in development, based on [MuseDive for Android](https://github.com/notef-neighbor/musedive-android). See the [Mimo development baseline](docs/MIMO-BASELINE.md) for build and device verification.
 
+The [unified development plan](docs/UNIFIED-DEVELOPMENT-PLAN.md) tracks the 15 engines, phase gates and release scope.
+
 The [watch controls guide](docs/WATCH-LOCK.md) covers nearby watch approval and phone lock testing.
 The [AI providers guide](docs/AI-PROVIDERS.md) covers local Ollama and cloud API keys for OpenAI and Gemini.
 See [Security](SECURITY.md) for action approval, protected apps, and screenshot sharing.
