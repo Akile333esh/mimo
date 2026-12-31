@@ -11,4 +11,8 @@
     <string name="lock_unconfirmed">Lock unconfirmed. Check status.</string>
     <string name="phone_unavailable">No single reachable Mimo phone found.</string>
     <string name="connection_lost">Connection failed. Check status before retrying.</string>
+    <string name="status_timed_out">Phone status timed out.</string>
+    <string name="phone_relay_unavailable">Wear OS couldn’t reach the phone.</string>
+    <string name="relay_disabled">Wear OS relay is disabled.</string>
+    <string name="status_request_failed">Could not read phone status.</string>
 </resources>

@@ -35,6 +35,7 @@ import androidx.wear.compose.material3.Text
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
+import com.google.android.gms.wearable.WearableStatusCodes
 import gg.neighbor.musedive.watch.WatchLockProtocol
 import gg.neighbor.musedive.watch.WatchLockProtocol.Reply
 import kotlinx.coroutines.launch
@@ -42,6 +43,8 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
 class WatchActivity : ComponentActivity() {
+    private val route by lazy { getSharedPreferences("phone_status_route", MODE_PRIVATE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { MaterialTheme { Controls() } }
@@ -57,9 +60,17 @@ class WatchActivity : ComponentActivity() {
             busy = true
             status = R.string.connecting
             try {
-                status = withTimeoutOrNull(22_000) { contactPhone(lock) } ?: R.string.connection_lost
-            } catch (_: ApiException) {
-                status = R.string.connection_lost
+                val timeout = if (lock) 22_000L else 30_000L
+                status = withTimeoutOrNull(timeout) { contactPhone(lock) }
+                    ?: if (lock) R.string.connection_lost else R.string.status_timed_out
+            } catch (e: ApiException) {
+                status = when {
+                    lock -> R.string.connection_lost
+                    e.statusCode == WearableStatusCodes.TARGET_NODE_NOT_CONNECTED -> R.string.phone_relay_unavailable
+                    e.statusCode == WearableStatusCodes.FEATURE_DISABLED -> R.string.relay_disabled
+                    e.statusCode == WearableStatusCodes.TIMEOUT -> R.string.status_timed_out
+                    else -> R.string.status_request_failed
+                }
             } finally {
                 busy = false
             }
@@ -85,22 +96,58 @@ class WatchActivity : ComponentActivity() {
     }
 
     private suspend fun contactPhone(lock: Boolean): Int {
-        val reachable = Wearable.getCapabilityClient(this)
-            .getCapability(WatchLockProtocol.PHONE, CapabilityClient.FILTER_REACHABLE).await()
-        val phone = reachable.nodes.singleOrNull() ?: return R.string.phone_unavailable
+        if (!lock) return readPhoneStatus()
+        val phone = discoverPhone(CapabilityClient.FILTER_REACHABLE) ?: return R.string.phone_unavailable
         val messages = Wearable.getMessageClient(this)
-        val firstPath = if (lock) WatchLockProtocol.PREPARE else WatchLockProtocol.STATUS
-        val first = messages.sendRequest(phone.id, firstPath, byteArrayOf()).await()
-        val response = if (lock && first.size == WatchLockProtocol.CHALLENGE_BYTES) {
-            messages.sendRequest(phone.id, WatchLockProtocol.LOCK, first).await()
+        val first = messages.sendRequest(phone, WatchLockProtocol.PREPARE, byteArrayOf()).await()
+        val response = if (first.size == WatchLockProtocol.CHALLENGE_BYTES) {
+            messages.sendRequest(phone, WatchLockProtocol.LOCK, first).await()
         } else first
-        return when (Reply.parse(response)) {
+        return displayReply(Reply.parse(response), lock = true)
+    }
+
+    private suspend fun readPhoneStatus(): Int {
+        val remembered = route.getString(VERIFIED_PHONE, null)
+        if (remembered != null) {
+            try {
+                return requestStatus(remembered)
+            } catch (e: ApiException) {
+                if (e.statusCode != WearableStatusCodes.INVALID_TARGET_NODE) throw e
+                route.edit().remove(VERIFIED_PHONE).apply()
+            }
+        }
+        val capabilities = Wearable.getCapabilityClient(this)
+        val reachable = capabilities.getCapability(WatchLockProtocol.PHONE, CapabilityClient.FILTER_REACHABLE).await().nodes
+        // LTE handover can leave reachability discovery behind. Probe the only known handset directly.
+        val candidates = if (reachable.isEmpty()) {
+            capabilities.getCapability(WatchLockProtocol.PHONE, CapabilityClient.FILTER_ALL).await().nodes
+        } else reachable
+        val phone = candidates.singleOrNull() ?: return R.string.phone_unavailable
+        return requestStatus(phone.id)
+    }
+
+    private suspend fun requestStatus(phone: String): Int {
+        val response = Wearable.getMessageClient(this).sendRequest(phone, WatchLockProtocol.STATUS, byteArrayOf()).await()
+        val reply = Reply.parse(response)
+        if (reply == Reply.LOCKED || reply == Reply.UNLOCKED) route.edit().putString(VERIFIED_PHONE, phone).apply()
+        if (reply == Reply.UNAPPROVED) route.edit().remove(VERIFIED_PHONE).apply()
+        return displayReply(reply, lock = false)
+    }
+
+    private suspend fun discoverPhone(filter: Int): String? =
+        Wearable.getCapabilityClient(this).getCapability(WatchLockProtocol.PHONE, filter).await().nodes.singleOrNull()?.id
+
+    private fun displayReply(reply: Reply?, lock: Boolean): Int =
+        when (reply) {
             Reply.LOCKED -> R.string.phone_locked
             Reply.UNLOCKED -> R.string.phone_unlocked
             Reply.UNAPPROVED -> R.string.watch_approval
             Reply.ADMIN_REQUIRED -> R.string.phone_setup
             Reply.CREDENTIAL_REQUIRED -> R.string.phone_credential
-            Reply.UNCONFIRMED, null -> R.string.lock_unconfirmed
+            Reply.UNCONFIRMED, null -> if (lock) R.string.lock_unconfirmed else R.string.status_request_failed
         }
+
+    private companion object {
+        const val VERIFIED_PHONE = "verified_phone"
     }
 }
